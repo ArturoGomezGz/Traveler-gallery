@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block body_class %}page-home{% endblock %}
+{% block nav %}{% if not request.session.admin %}<a href="/subir">Sube tu álbum</a>{% endif %}{% endblock %}
 {% block content %}
 <h1 class="backdrop-title">Traveler Gallery</h1>
 

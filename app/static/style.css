@@ -618,6 +618,9 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 .invite.is-wide { width: min(900px, 92vw); place-content: start stretch; gap: 28px; }
 .invite .stack-form { gap: 14px; }
 .notice { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--surface); }
+.contact { display: grid; gap: 10px; padding-top: 28px; border-top: 1px solid var(--border); }
+.contact-email { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 6px 6px 14px; background: var(--surface); border: 1px solid var(--border); }
+.contact-email span { font-weight: 600; overflow-wrap: anywhere; }
 
 .draft-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 

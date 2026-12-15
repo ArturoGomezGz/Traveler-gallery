@@ -15,14 +15,14 @@
     {% if album.state == "open" %}
     <p class="index-meta">{{ album.submission.name }} todavía lo está armando. Pasa a revisión cuando lo termine.</p>
     {% elif album.state == "pending" %}
-    <p class="index-meta">{{ album.submission.name }} lo terminó. Revísalo y acéptalo para publicarlo.</p>
+    <p class="index-meta">{{ album.submission.name }} {% if album.submission.invite_id %}lo terminó{% else %}lo subió desde la página pública{% endif %}. Revísalo y acéptalo para publicarlo.</p>
     {% elif album.state == "archived" %}
     <p class="index-meta">Archivado: no se ve en la galería ni por su enlace para compartir.</p>
     {% else %}
     <p class="index-meta">Publicado en la galería.</p>
     {% endif %}
     <div class="album-status-actions">
-      {% if album.submission and album.state != "open" %}
+      {% if album.submission and album.submission.invite_id and album.state != "open" %}
       <form method="post" action="/submissions/{{ album.submission.id }}/reopen" data-confirm="¿Reabrir «{{ album.title }}» para {{ album.submission.name }}? Deja de verse en la galería hasta que lo termine y lo aceptes.">
         <input type="hidden" name="next" value="{{ back }}">
         <button class="button" type="submit">Reabrir para {{ album.submission.name }}</button>

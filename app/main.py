@@ -30,6 +30,9 @@ INVITE_DURATIONS = {1: "1 día", 3: "3 días", 7: "1 semana", 14: "2 semanas", 3
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "")
 MAX_PHOTO_MB = int(os.getenv("MAX_PHOTO_MB", "60"))
 MAX_SUBMISSION_PHOTOS = int(os.getenv("MAX_SUBMISSION_PHOTOS", "500"))
+QUICK_UPLOAD_PHOTOS = int(os.getenv("QUICK_UPLOAD_PHOTOS", "5"))
+QUICK_UPLOAD_DAYS = int(os.getenv("QUICK_UPLOAD_DAYS", "7"))
+QUICK_UPLOAD_PERIOD = {1: "hoy", 7: "esta semana", 30: "este mes"}.get(QUICK_UPLOAD_DAYS, f"estos {QUICK_UPLOAD_DAYS} días")
 STATIC_DIR = BASE_DIR / "static"
 ALBUM_STATES = {"published": "Publicado", "pending": "Por revisar", "open": "Abierto", "archived": "Archivado"}
 ASSET_VERSION = hashlib.sha1(b"".join(path.read_bytes() for path in sorted(STATIC_DIR.iterdir()))).hexdigest()[:10]
@@ -40,6 +43,8 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE invites ALTER COLUMN expires_at DROP NOT NULL"))
     if "archived" not in {column["name"] for column in inspect(connection).get_columns("albums")}:
         connection.execute(text("ALTER TABLE albums ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false"))
+    if "client_ip" not in {column["name"] for column in inspect(connection).get_columns("submissions")}:
+        connection.execute(text("ALTER TABLE submissions ADD COLUMN client_ip VARCHAR(64)"))
 
 app = FastAPI(title="Traveler Gallery")
 app.add_middleware(
@@ -109,6 +114,26 @@ def photo_done(request: Request, photo: Photo, url: str):
 
 def safe_next(next: str):
     return next if next.startswith("/") and not next.startswith("//") else "/admin"
+
+
+def client_ip(request: Request):
+    return request.headers.get("x-real-ip") or request.client.host
+
+
+def quick_upload_used(request: Request, db: Session):
+    since = datetime.now(UTC).replace(tzinfo=None) - timedelta(days=QUICK_UPLOAD_DAYS)
+    return bool(request.cookies.get("quick_upload")) or bool(
+        db.scalar(select(Submission.id).where(Submission.invite_id.is_(None), Submission.client_ip == client_ip(request), Submission.created_at > since).limit(1))
+    )
+
+
+def quick_upload_page(request: Request, db: Session, sent: bool = False, error: str = "", status_code: int = 200):
+    return templates.TemplateResponse(
+        request,
+        "quick_upload.html",
+        {"used": quick_upload_used(request, db), "sent": sent, "error": error, "max_photos": QUICK_UPLOAD_PHOTOS, "max_mb": MAX_PHOTO_MB, "period": QUICK_UPLOAD_PERIOD, "email": CONTACT_EMAIL},
+        status_code=status_code,
+    )
 
 
 def get_submission(submission_id: int, db: Session):
@@ -433,6 +458,44 @@ def reopen_submission(submission_id: int, next: str = Form("/admin"), db: Sessio
     submission.album.archived = False
     db.commit()
     return RedirectResponse(safe_next(next), status_code=303)
+
+
+@app.get("/subir")
+def quick_upload(request: Request, enviado: int = 0, db: Session = Depends(get_db)):
+    return quick_upload_page(request, db, sent=bool(enviado))
+
+
+@app.post("/subir")
+def create_quick_upload(
+    request: Request,
+    files: list[UploadFile],
+    name: str = Form(...),
+    title: str = Form(...),
+    description: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    if quick_upload_used(request, db):
+        return quick_upload_page(request, db, status_code=429)
+    uploads = [upload for upload in files if upload.filename]
+    if not uploads:
+        return quick_upload_page(request, db, error="Elige al menos una foto.", status_code=400)
+    if len(uploads) > QUICK_UPLOAD_PHOTOS:
+        return quick_upload_page(request, db, error=f"Puedes subir hasta {QUICK_UPLOAD_PHOTOS} fotos.", status_code=400)
+    heavy = [upload.filename for upload in uploads if (upload.size or 0) > MAX_PHOTO_MB * 1024 * 1024]
+    if heavy:
+        return quick_upload_page(request, db, error=f"Pesan más de {MAX_PHOTO_MB} MB: {', '.join(heavy)}.", status_code=400)
+    album = Album(title=title.strip()[:200], description=description.strip())
+    db.add(Submission(album=album, name=name.strip()[:200], status="pending", client_ip=client_ip(request)))
+    db.commit()
+    try:
+        for position, upload in enumerate(uploads):
+            add_photo(album, upload, position, db)
+    except HTTPException as error:
+        remove_album(album, db)
+        return quick_upload_page(request, db, error=f"{error.detail}.", status_code=400)
+    response = RedirectResponse("/subir?enviado=1", status_code=303)
+    response.set_cookie("quick_upload", "1", max_age=QUICK_UPLOAD_DAYS * 24 * 60 * 60, httponly=True, samesite="lax", secure=bool(os.getenv("RAILWAY_ENVIRONMENT")))
+    return response
 
 
 @app.get("/i/{token}")

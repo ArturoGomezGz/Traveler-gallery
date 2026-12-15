@@ -36,9 +36,11 @@
         <span class="badge is-{{ album.state }}">{{ states[album.state] }}</span>
         <div class="album-row-actions">
           {% if album.state == "pending" %}
+          {% if album.submission.invite_id %}
           <form method="post" action="/submissions/{{ album.submission.id }}/reopen" data-confirm="¿Devolver «{{ album.title }}» abierto a {{ album.submission.name }}? Podrá seguir agregando o quitando fotos.">
             <button class="button" type="submit">Reabrir</button>
           </form>
+          {% endif %}
           <form method="post" action="/albums/{{ album.id }}/publish">
             <button class="button solid" type="submit">Aceptar</button>
           </form>

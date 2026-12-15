@@ -327,3 +327,27 @@ document.querySelectorAll("[data-photo-grid]").forEach((grid) => {
     item.classList.remove("is-busy");
   });
 });
+
+const quickForm = document.querySelector("form[data-quick-upload]");
+
+if (quickForm) {
+  const input = quickForm.querySelector("input[type=file]");
+  const status = quickForm.querySelector("[data-quick-status]");
+  const max = Number(quickForm.dataset.max);
+  const maxBytes = Number(quickForm.dataset.maxMb) * 1024 * 1024;
+  input.addEventListener("change", () => {
+    const heavy = [...input.files].filter((file) => file.size > maxBytes).map((file) => file.name);
+    if (input.files.length > max || heavy.length) {
+      status.textContent = heavy.length ? `Pesan más de ${quickForm.dataset.maxMb} MB: ${heavy.join(", ")}` : `Elige máximo ${max} fotos`;
+      input.value = "";
+      return;
+    }
+    status.textContent = input.files.length === 1 ? input.files[0].name : `${input.files.length} fotos elegidas`;
+  });
+  quickForm.addEventListener("submit", () => {
+    const button = quickForm.querySelector("button[type=submit]");
+    button.disabled = true;
+    button.textContent = "Subiendo…";
+    quickForm.classList.add("is-uploading");
+  });
+}

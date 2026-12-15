@@ -68,7 +68,7 @@
   <p class="empty">Este álbum todavía no tiene fotos.</p>
   {% endfor %}
 </main>
-<footer class="album-end"{% if album.photos and album.photos[-1].accent %} style="--accent: {{ album.photos[-1].accent }}"{% endif %}>
+<footer class="album-end"{% if album.photos and album.photos[-1].accent_color %} style="--accent: {{ album.photos[-1].accent_color }}"{% endif %}>
   <h2 class="album-end-title"><span>{{ album.title }}</span></h2>
   <p class="album-end-count">{{ "%02d" | format(album.photos | length) }}<span>fotos</span></p>
 </footer>

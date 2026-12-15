@@ -47,10 +47,10 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE albums ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false"))
     if "client_ip" not in {column["name"] for column in inspect(connection).get_columns("submissions")}:
         connection.execute(text("ALTER TABLE submissions ADD COLUMN client_ip VARCHAR(64)"))
-    if "accent" not in {column["name"] for column in inspect(connection).get_columns("photos")}:
-        connection.execute(text("ALTER TABLE photos ADD COLUMN accent VARCHAR(7)"))
-    if "color" in {column["name"] for column in inspect(connection).get_columns("photos")}:
-        connection.execute(text("ALTER TABLE photos DROP COLUMN color"))
+    if "accent_color" not in {column["name"] for column in inspect(connection).get_columns("photos")}:
+        connection.execute(text("ALTER TABLE photos ADD COLUMN accent_color VARCHAR(7)"))
+    for column in {"color", "accent"} & {column["name"] for column in inspect(connection).get_columns("photos")}:
+        connection.execute(text(f"ALTER TABLE photos DROP COLUMN {column}"))
 
 app = FastAPI(title="Traveler Gallery")
 app.add_middleware(
@@ -180,7 +180,7 @@ def add_photo(album: Album, upload: UploadFile, position: int, db: Session):
         height=height,
         size_bytes=len(data),
         position=position,
-        accent=photo_accent(variants["thumb"]),
+        accent_color=photo_accent(variants["thumb"]),
     )
     storage.put(photo.original_key, data, photo.content_type)
     storage.put(photo.web_key, variants["web"], "image/jpeg")
@@ -256,7 +256,7 @@ def photo_accent(data: bytes):
     pixels = [(hue / 255 * 2 * math.pi, saturation * value / 65025) for hue, saturation, value in image.convert("HSV").get_flattened_data()]
     if sum(weight for _, weight in pixels) < len(pixels) * 0.06:
         return "#d9362b"
-    return min(ACCENT_HUES, key=lambda accent: sum(weight * (1 + math.cos(hue - math.radians(ACCENT_HUES[accent]))) for hue, weight in pixels))
+    return min(ACCENT_HUES, key=lambda accent: sum(weight * (1 + math.cos(hue - math.radians(ACCENT_HUES[accent]))) ** 4 for hue, weight in pixels))
 
 
 @app.get("/health")
@@ -619,6 +619,6 @@ def finish_invite_album(token: str, album_id: int, db: Session = Depends(get_db)
 
 
 with SessionLocal() as db:
-    for photo in db.scalars(select(Photo).where(Photo.accent.is_(None))):
-        photo.accent = photo_accent(storage.get(photo.thumb_key))
+    for photo in db.scalars(select(Photo).where(Photo.accent_color.is_(None))):
+        photo.accent_color = photo_accent(storage.get(photo.thumb_key))
     db.commit()

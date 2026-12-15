@@ -1,4 +1,6 @@
 {% set sizes = [86, 62, 76, 54, 70] %}
+{% set tall = [100, 84, 94, 78, 90] %}
+{% set tilts = [1.6, -1.3, -0.7, -1.8, 0.6, 2, 1.4] %}
 {% set reels = album.photos[:8] %}
 {% if reels %}
 <div class="loader" data-loader aria-hidden="true">
@@ -54,8 +56,8 @@
 {% endif %}
 <main class="photo-stack">
   {% for photo in album.photos %}
-  {% set height = 100 if photo.height > photo.width else sizes[photo.id * 7 % 5] %}
-  <figure class="stack-item" style="--h: {{ height }}vh; --r: {{ (photo.width / photo.height) | round(4) }}">
+  {% set height = tall[photo.id * 7 % 5] if photo.height > photo.width else sizes[photo.id * 7 % 5] %}
+  <figure class="stack-item" style="--h: {{ height }}vh; --r: {{ (photo.width / photo.height) | round(4) }}; --t: {{ tilts[photo.id * 3 % 7] }}deg">
     <div class="stack-photo">
     <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ '/download' }}">
       <img src="{{ photo_url(photo.web_key) }}" srcset="{{ photo_url(photo.thumb_key) }} {{ (photo.width * [1, 720 / ([photo.width, photo.height] | max)] | min) | round | int }}w, {{ photo_url(photo.web_key) }} {{ (photo.width * [1, 2048 / ([photo.width, photo.height] | max)] | min) | round | int }}w" sizes="min(92vw, {{ (height * photo.width / photo.height) | round(1) }}vh)" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" decoding="async"{% if loop.index <= 2 %} fetchpriority="high"{% endif %}>

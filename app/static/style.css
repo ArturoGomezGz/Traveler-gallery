@@ -156,7 +156,7 @@ a { color: inherit; text-decoration: none; }
 
 .stack-item:first-child { margin-top: 0; }
 
-.stack-photo { position: relative; pointer-events: auto; }
+.stack-photo { position: relative; pointer-events: auto; rotate: var(--t, 0deg); }
 
 .stack-item a { display: block; }
 

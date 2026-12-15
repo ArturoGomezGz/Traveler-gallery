@@ -179,7 +179,7 @@ if (scatter) {
 document.querySelectorAll(".scatter-item img").forEach((image) => whenReady(image).then(() => image.classList.add("is-loaded")));
 
 if (scatter && document.documentElement.classList.contains("intro")) {
-  const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.getBoundingClientRect().top < innerHeight);
+  const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.getBoundingClientRect().top < innerHeight).slice(0, 8);
   tiles.forEach((image, index) => {
     const box = image.getBoundingClientRect();
     const depth = parseFloat(getComputedStyle(image.parentElement).scale) || 1;
@@ -191,7 +191,7 @@ if (scatter && document.documentElement.classList.contains("intro")) {
     .reduce(
       (chain, image) =>
         chain
-          .then(() => Promise.race([whenReady(image), wait(1500)]))
+          .then(() => Promise.race([whenReady(image), wait(800)]))
           .then(() => image.classList.add("is-shown"))
           .then(() => wait(170)),
       Promise.resolve()

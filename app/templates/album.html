@@ -34,15 +34,28 @@
       {% endif %}
     </div>
 
+    {% if album.submission and album.submission.status == "accepted" %}
+    <form method="post" action="/submissions/{{ album.submission.id }}/reopen" data-confirm="¿Reabrir el álbum para {{ album.submission.name }}? Se oculta de la galería hasta que lo vuelva a terminar y lo aceptes.">
+      <input type="hidden" name="next" value="/albums/{{ album.id }}">
+      <button class="button" type="submit">Reabrir para {{ album.submission.name }}</button>
+    </form>
+    {% endif %}
     <form method="post" action="/albums/{{ album.id }}/delete" data-confirm="¿Borrar el álbum y todas sus fotos?">
       <button class="button danger" type="submit">Borrar álbum</button>
     </form>
   </div>
 </details>
 {% endif %}
-{% if album.pending %}
+{% if album.unpublished %}
 <div class="review-bar">
-  <span>Envío de {{ album.submission.name }} · por revisar</span>
+  {% if album.submission.status == "open" %}
+  <span>Álbum de {{ album.submission.name }} · todavía abierto</span>
+  {% else %}
+  <span>Álbum de {{ album.submission.name }} · por revisar</span>
+  <form method="post" action="/submissions/{{ album.submission.id }}/reopen">
+    <input type="hidden" name="next" value="/albums/{{ album.id }}">
+    <button class="button" type="submit">Reabrir</button>
+  </form>
   <form method="post" action="/submissions/{{ album.submission.id }}/reject" data-confirm="¿Rechazar «{{ album.title }}»? Se borran sus fotos.">
     <button class="button danger" type="submit">Rechazar</button>
   </form>
@@ -50,6 +63,7 @@
     <input type="hidden" name="next" value="/albums/{{ album.id }}">
     <button class="button solid" type="submit">Aceptar</button>
   </form>
+  {% endif %}
 </div>
 {% endif %}
 {% set download_base = "/photos/" %}

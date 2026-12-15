@@ -1,33 +1,38 @@
 {% extends "base.html" %}
-{% block title %}{% if invite %}Sube tus fotos{% else %}Link expirado{% endif %} · Traveler Gallery{% endblock %}
+{% block title %}{% if invite %}Tus álbumes{% else %}Link expirado{% endif %} · Traveler Gallery{% endblock %}
 {% block body_class %}page-panel{% endblock %}
 {% block content %}
 <main class="invite">
   {% if invite %}
-  <form class="stack-form" method="post" action="/i/{{ invite.token }}/albums" data-invite data-max-mb="{{ max_mb }}" data-max-photos="{{ max_photos }}">
+  <section class="stack-form">
     <p class="kicker">Invitación</p>
-    <h1 class="display">Sube tus fotos</h1>
-    <p class="index-meta">Elige una carpeta completa o varias fotos. Se revisan antes de aparecer en la galería.</p>
-    <input name="name" placeholder="Tu nombre" maxlength="200" required>
+    <h1 class="display">Tus álbumes</h1>
+    {% if closed %}<p class="notice">«{{ closed }}» quedó terminado. Aparecerá en la galería cuando se apruebe.</p>{% endif %}
+    {% if drafts %}
+    <p class="index-meta">Mientras un álbum siga abierto puedes agregar o quitar fotos. Cuando lo termines se cierra y se revisa antes de publicarse.</p>
+    <ul class="draft-list">
+      {% for submission in drafts %}
+      {% set album = submission.album %}
+      <li>
+        <a class="draft" href="/i/{{ invite.token }}/albums/{{ album.id }}">
+          <span class="draft-cover">{% if album.photos %}<img src="{{ photo_url(album.photos[0].thumb_key) }}" alt="" loading="lazy">{% endif %}</span>
+          <span class="draft-text"><strong>{{ album.title }}</strong><span class="index-meta">{{ album.photos | length }} fotos · abierto</span></span>
+          <svg class="draft-arrow" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="index-meta">Crea un álbum y súbele una carpeta completa o varias fotos. Puedes seguir agregando o quitando fotos hasta que lo termines.</p>
+    {% endif %}
+  </section>
+  <form class="stack-form new-album" method="post" action="/i/{{ invite.token }}/albums">
+    <h2 class="panel-title">Nuevo álbum</h2>
+    <input name="name" placeholder="Tu nombre" value="{{ last_name }}" maxlength="200" required>
     <input name="title" placeholder="Nombre del álbum" maxlength="200" required>
     <textarea name="description" rows="2" placeholder="Descripción (opcional)"></textarea>
-    <div class="dropzone" data-dropzone>
-      <div class="picker">
-        <label class="button"><input type="file" webkitdirectory multiple hidden>Elegir carpeta</label>
-        <label class="button"><input type="file" accept="image/*" multiple hidden>Elegir fotos</label>
-      </div>
-      <p class="upload-status" data-upload-status>o arrástralas aquí</p>
-      <div class="progress" data-progress hidden><span></span></div>
-    </div>
-    <p class="index-meta">Solo imágenes, hasta {{ max_mb }} MB cada una y {{ max_photos }} por álbum.</p>
-    <button class="button solid" type="submit" disabled>Enviar</button>
+    <button class="button solid" type="submit">Crear álbum</button>
   </form>
-  <section class="stack-form" data-invite-done hidden>
-    <p class="kicker">Enviado</p>
-    <h1 class="display">Gracias</h1>
-    <p data-invite-summary></p>
-    <button class="button" type="button" onclick="location.reload()">Enviar otro álbum</button>
-  </section>
   {% else %}
   <section class="stack-form">
     <p class="kicker">Invitación</p>

@@ -26,28 +26,40 @@ const sendFile = (url, field, file, onProgress) =>
 const uploadForm = document.querySelector("form[data-upload]");
 
 if (uploadForm) {
-  const input = uploadForm.querySelector("input[type=file]");
   const status = uploadForm.querySelector("[data-upload-status]");
+  const progress = uploadForm.querySelector("[data-progress]");
+  const maxBytes = Number(uploadForm.dataset.maxMb || Infinity) * 1024 * 1024;
+  const pathOf = (file) => file.webkitRelativePath || file.name;
 
   const uploadAll = async (files) => {
+    const images = [...files].filter((file) => file.type.startsWith("image/") || /\.(jpe?g|png|tiff?|webp|gif|bmp)$/i.test(file.name));
+    const heavy = images.filter((file) => file.size > maxBytes).map((file) => file.name);
+    const queue = images.filter((file) => file.size <= maxBytes).sort((a, b) => pathOf(a).localeCompare(pathOf(b), undefined, { numeric: true }));
+    if (!queue.length) {
+      status.textContent = heavy.length ? `Pesan más de ${uploadForm.dataset.maxMb} MB: ${heavy.join(", ")}` : "No encontramos imágenes en lo que elegiste";
+      return;
+    }
     uploadForm.classList.add("is-uploading");
+    if (progress) progress.hidden = false;
     const failed = [];
-    for (const [index, file] of [...files].entries()) {
-      status.dataset.label = `Subiendo ${index + 1} de ${files.length}`;
+    for (const [index, file] of queue.entries()) {
+      status.dataset.label = `Subiendo ${index + 1} de ${queue.length}`;
       status.textContent = status.dataset.label;
       await sendFile(uploadForm.action, "files", file, (part) => {
         status.textContent = `${status.dataset.label} · ${Math.round(part * 100)}%`;
+        if (progress) progress.style.setProperty("--progress", (index + part) / queue.length);
       }).catch(() => failed.push(file.name));
     }
-    if (failed.length) {
-      status.textContent = `No se pudieron subir: ${failed.join(", ")}`;
+    if (failed.length || heavy.length) {
+      status.textContent = [failed.length && `No se pudieron subir: ${failed.join(", ")}`, heavy.length && `Pesan más de ${uploadForm.dataset.maxMb} MB: ${heavy.join(", ")}`].filter(Boolean).join(" · ");
       uploadForm.classList.remove("is-uploading");
+      status.insertAdjacentHTML("beforeend", ' · <a class="text-link" href="">Ver álbum</a>');
     } else {
       location.reload();
     }
   };
 
-  input.addEventListener("change", () => input.files.length && uploadAll(input.files));
+  uploadForm.querySelectorAll("input[type=file]").forEach((input) => input.addEventListener("change", () => input.files.length && uploadAll(input.files)));
   uploadForm.addEventListener("dragover", (event) => {
     event.preventDefault();
     uploadForm.classList.add("is-dragging");
@@ -57,77 +69,6 @@ if (uploadForm) {
     event.preventDefault();
     uploadForm.classList.remove("is-dragging");
     uploadAll(event.dataTransfer.files);
-  });
-}
-
-const inviteForm = document.querySelector("form[data-invite]");
-
-if (inviteForm) {
-  const status = inviteForm.querySelector("[data-upload-status]");
-  const dropzone = inviteForm.querySelector("[data-dropzone]");
-  const progress = inviteForm.querySelector("[data-progress]");
-  const submit = inviteForm.querySelector("[type=submit]");
-  const title = inviteForm.elements.title;
-  const done = document.querySelector("[data-invite-done]");
-  const maxBytes = Number(inviteForm.dataset.maxMb) * 1024 * 1024;
-  const maxPhotos = Number(inviteForm.dataset.maxPhotos);
-  const pathOf = (file) => file.webkitRelativePath || file.name;
-  let chosen = [];
-
-  const choose = (files) => {
-    const images = [...files].filter((file) => file.type.startsWith("image/") || /\.(jpe?g|png|tiff?|webp|gif|bmp)$/i.test(file.name));
-    const heavy = images.filter((file) => file.size > maxBytes);
-    chosen = images
-      .filter((file) => file.size <= maxBytes)
-      .sort((a, b) => pathOf(a).localeCompare(pathOf(b), undefined, { numeric: true }))
-      .slice(0, maxPhotos);
-    const folder = images[0] && images[0].webkitRelativePath.split("/")[0];
-    if (folder && !title.value) title.value = folder;
-    status.textContent = chosen.length
-      ? `${chosen.length} ${chosen.length === 1 ? "foto lista" : "fotos listas"}${heavy.length ? ` · ${heavy.length} pesan más de ${inviteForm.dataset.maxMb} MB y no se enviarán` : ""}`
-      : "No encontramos imágenes en lo que elegiste";
-    submit.disabled = !chosen.length;
-  };
-
-  inviteForm.querySelectorAll("input[type=file]").forEach((input) => input.addEventListener("change", () => choose(input.files)));
-  dropzone.addEventListener("dragover", (event) => {
-    event.preventDefault();
-    dropzone.classList.add("is-dragging");
-  });
-  dropzone.addEventListener("dragleave", () => dropzone.classList.remove("is-dragging"));
-  dropzone.addEventListener("drop", (event) => {
-    event.preventDefault();
-    dropzone.classList.remove("is-dragging");
-    choose(event.dataTransfer.files);
-  });
-
-  inviteForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    inviteForm.classList.add("is-uploading");
-    submit.disabled = true;
-    const created = await fetch(inviteForm.action, { method: "POST", body: new FormData(inviteForm) }).catch(() => null);
-    if (!created || !created.ok) {
-      status.textContent = created && created.status === 410 ? "Este link ya expiró. Recarga la página." : "No se pudo empezar el envío. Inténtalo de nuevo.";
-      inviteForm.classList.remove("is-uploading");
-      submit.disabled = false;
-      return;
-    }
-    const { upload_url: uploadUrl } = await created.json();
-    const failed = [];
-    progress.hidden = false;
-    for (const [index, file] of chosen.entries()) {
-      status.textContent = `Subiendo ${index + 1} de ${chosen.length}`;
-      await sendFile(uploadUrl, "file", file, (part) => {
-        progress.style.setProperty("--progress", (index + part) / chosen.length);
-      }).catch(() => failed.push(file.name));
-    }
-    const sent = chosen.length - failed.length;
-    inviteForm.hidden = true;
-    done.hidden = false;
-    done.querySelector("[data-invite-summary]").textContent =
-      `Enviaste ${sent} ${sent === 1 ? "foto" : "fotos"} de «${title.value}». Aparecerán en la galería cuando se aprueben.` +
-      (failed.length ? ` No se pudieron subir: ${failed.join(", ")}.` : "");
-    window.scrollTo(0, 0);
   });
 }
 

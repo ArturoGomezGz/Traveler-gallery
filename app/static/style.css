@@ -675,14 +675,63 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   padding: 90px 0 60px;
 }
 
+.invite { gap: 48px; }
+.invite.is-wide { width: min(900px, 92vw); place-content: start stretch; gap: 28px; }
 .invite .stack-form { gap: 14px; }
+.notice { padding: 12px 14px; border-left: 3px solid var(--accent); background: var(--surface); }
+
+.draft-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+
+.draft {
+  display: grid;
+  grid-template-columns: 64px 1fr auto;
+  gap: 14px;
+  align-items: center;
+  padding: 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: border-color 0.2s ease;
+}
+
+.draft:hover { border-color: var(--text); }
+.draft-cover { width: 64px; height: 64px; background: var(--bg); overflow: hidden; }
+.draft-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.draft-text { display: grid; }
+.draft-arrow { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; margin-right: 6px; }
+
+.new-album { padding-top: 28px; border-top: 1px solid var(--border); }
+.new-album .panel-title { font-size: 1.4rem; }
+
+.draft-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.draft-grid li { position: relative; display: grid; place-items: center; aspect-ratio: 1; background: var(--surface); }
+.draft-grid img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
+.draft-grid form { position: absolute; top: 6px; right: 6px; }
+.draft-grid .icon-button { width: 32px; height: 32px; }
+.draft-grid .icon-button svg { width: 16px; height: 16px; }
+.draft-grid .icon-button:hover { background: var(--accent); }
+
+.draft-edit summary { cursor: pointer; color: var(--text-muted); font-size: 0.85rem; }
+.draft-edit summary:hover { color: var(--accent); }
+.draft-edit[open] summary { margin-bottom: 12px; }
+.finish { padding-top: 24px; border-top: 1px solid var(--border); justify-items: start; }
+.finish p { margin: 0; }
+.button:disabled { opacity: 0.4; cursor: not-allowed; }
+.draft-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--border); }
 .invite .display { font-size: clamp(2.6rem, 9vw, 4rem); }
 .invite p { margin: 0; }
 
 .picker { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
 .picker .button { background: var(--surface); }
 .picker .button:hover { background: var(--text); }
-.is-uploading .dropzone, .is-uploading input, .is-uploading textarea { pointer-events: none; opacity: 0.6; }
+.dropzone.is-uploading .picker { opacity: 0.5; }
 
 .progress {
   --progress: 0;

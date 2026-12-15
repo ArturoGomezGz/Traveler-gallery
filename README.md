@@ -15,8 +15,8 @@
 - `+` arriba al centro (solo con sesión): crear álbum, subir fotos, editar, compartir y borrar.
 - `/s/{token}`: vista pública de un álbum compartido. "Nuevo enlace" invalida el anterior.
 - `/login`: entra el dueño con `ADMIN_PASSWORD`.
-- `/invites` (solo con sesión, "Invitaciones" arriba a la derecha): creas links de invitación con duración (1 día, 3 días, 1 semana, 2 semanas o 1 mes; la de `INVITE_DAYS` queda elegida) y revisas los envíos. Cada envío muestra sus miniaturas; **Aceptar** lo publica como álbum y **Rechazar** lo borra con sus fotos. Dentro de un álbum pendiente también aparecen los dos botones abajo.
-- `/i/{token}`: página del link de invitación. Quien lo abre pone su nombre y el nombre del álbum, elige una carpeta completa o varias fotos (o las arrastra) y se suben una por una con barra de progreso. El álbum queda oculto hasta que lo aceptes. Si el link expiró o se borró, la página avisa y ofrece escribir a `CONTACT_EMAIL` para mandar las fotos o pedir un link nuevo.
+- `/invites` (solo con sesión, "Invitaciones" arriba a la derecha): creas links de invitación con duración (1 día, 3 días, 1 semana, 2 semanas, 1 mes o sin vencimiento; la de `INVITE_DAYS` queda elegida, y `INVITE_DAYS=0` hace que la elegida sea sin vencimiento). Cualquier link se puede borrar. Abajo están los álbumes terminados por revisar (**Aceptar** lo publica, **Rechazar** lo borra con sus fotos, **Reabrir** se lo devuelve abierto a quien lo sube) y los que siguen abiertos. Un álbum publicado que vino de un link también se puede reabrir desde su `+`; se oculta hasta que lo vuelvan a terminar y lo aceptes.
+- `/i/{token}`: página del link de invitación. Muestra los álbumes abiertos creados con ese link y deja crear uno nuevo. Dentro de un álbum abierto se agregan carpetas o fotos (se suben una por una con barra de progreso), se quitan fotos y se cambia el nombre. **Terminar álbum** lo cierra: ya no se modifica, deja de aparecer en el link y pasa a revisión. Mientras no lo aceptes, nadie más lo ve. Si el link expiró o se borró, la página avisa y ofrece escribir a `CONTACT_EMAIL` para mandar las fotos o pedir un link nuevo.
 
 ## Variables de entorno
 

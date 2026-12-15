@@ -20,7 +20,7 @@
       <li class="invite-row{% if not invite.active %} is-expired{% endif %}">
         <div class="invite-meta">
           <strong>{{ invite.label or "Sin nombre" }}</strong>
-          <span>{% if invite.active %}Vence en {% if left.days %}{{ left.days }} d {{ left.seconds // 3600 }} h{% else %}{{ left.seconds // 3600 }} h {{ left.seconds % 3600 // 60 }} min{% endif %}{% else %}Expirado{% endif %}</span>
+          <span>{% if not invite.expires_at %}Sin vencimiento{% elif invite.active %}Vence en {% if left.days %}{{ left.days }} d {{ left.seconds // 3600 }} h{% else %}{{ left.seconds // 3600 }} h {{ left.seconds % 3600 // 60 }} min{% endif %}{% else %}Expirado{% endif %}</span>
         </div>
         <input class="share-link" value="{{ link }}" readonly aria-label="Link de invitación">
         <button class="button" type="button" data-copy="{{ link }}">Copiar</button>
@@ -37,8 +37,8 @@
   </section>
 
   <section class="panel-section">
-    <h2 class="panel-title">Por revisar <span class="index-meta">{{ submissions | length }}</span></h2>
-    {% for submission in submissions %}
+    <h2 class="panel-title">Por revisar <span class="index-meta">{{ pending | length }}</span></h2>
+    {% for submission in pending %}
     {% set album = submission.album %}
     <article class="submission">
       <header class="submission-head">
@@ -47,6 +47,9 @@
           <p class="index-meta">De {{ submission.name }} · {{ album.photos | length }} fotos</p>
         </div>
         <div class="submission-actions">
+          <form method="post" action="/submissions/{{ submission.id }}/reopen">
+            <button class="button" type="submit" title="Devolverlo abierto para que siga agregando o quitando fotos">Reabrir</button>
+          </form>
           <form method="post" action="/submissions/{{ submission.id }}/reject" data-confirm="¿Rechazar «{{ album.title }}»? Se borran sus {{ album.photos | length }} fotos.">
             <button class="button danger" type="submit">Rechazar</button>
           </form>
@@ -61,8 +64,23 @@
       </a>
     </article>
     {% else %}
-    <p class="index-meta">No hay envíos pendientes.</p>
+    <p class="index-meta">No hay álbumes terminados por revisar.</p>
     {% endfor %}
   </section>
+
+  {% if drafts %}
+  <section class="panel-section">
+    <h2 class="panel-title">Abiertos <span class="index-meta">{{ drafts | length }}</span></h2>
+    <p class="index-meta">Todavía se están armando. Pasan a revisión cuando quien los sube los termina.</p>
+    <ul class="invite-list">
+      {% for submission in drafts %}
+      <li class="draft-row">
+        <a class="submission-title" href="/albums/{{ submission.album.id }}">{{ submission.album.title }}</a>
+        <span class="index-meta">De {{ submission.name }} · {{ submission.album.photos | length }} fotos</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
 </main>
 {% endblock %}

@@ -28,8 +28,8 @@ class Album(Base):
     submission: Mapped["Submission | None"] = relationship(back_populates="album", cascade="all, delete-orphan")
 
     @property
-    def pending(self):
-        return bool(self.submission and self.submission.status == "pending")
+    def unpublished(self):
+        return bool(self.submission and self.submission.status != "accepted")
 
 
 class Photo(Base):
@@ -57,16 +57,16 @@ class Invite(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
     label: Mapped[str] = mapped_column(String(200), default="")
-    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     @property
     def remaining(self):
-        return self.expires_at - datetime.now(UTC).replace(tzinfo=None)
+        return self.expires_at and self.expires_at - datetime.now(UTC).replace(tzinfo=None)
 
     @property
     def active(self):
-        return self.remaining.total_seconds() > 0
+        return not self.expires_at or self.remaining.total_seconds() > 0
 
 
 class Submission(Base):
@@ -76,7 +76,7 @@ class Submission(Base):
     album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), unique=True, index=True)
     invite_id: Mapped[int | None] = mapped_column(ForeignKey("invites.id", ondelete="SET NULL"), index=True)
     name: Mapped[str] = mapped_column(String(200))
-    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    status: Mapped[str] = mapped_column(String(20), default="open", index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     album: Mapped[Album] = relationship(back_populates="submission")

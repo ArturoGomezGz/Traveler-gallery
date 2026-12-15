@@ -167,18 +167,15 @@ a { color: inherit; text-decoration: none; }
 .js .photo-stack::after { content: none; }
 .js .stack-item { position: absolute; inset: 0; height: auto; margin: 0; visibility: hidden; }
 .js .stack-item:first-child, .js .stack-item.is-down, .js .stack-item.is-lifted { visibility: visible; }
-.js .stack-item.is-down { animation: toss 0.85s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
-.js .stack-item.is-lifted { animation: lift 0.45s cubic-bezier(0.5, 0, 0.8, 0.4) both; }
+.js .stack-item.is-down { animation: toss 0.7s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.js .stack-item.is-lifted { animation: lift 0.45s cubic-bezier(0.55, 0, 1, 0.45) both; }
 
 @keyframes toss {
-  0% { opacity: 0; transform: translate(-5vw, -60vh) rotate(calc(var(--t) * -6)) scale(1.2); }
-  55% { opacity: 1; transform: translate(1.4vw, 1.2vh) rotate(calc(var(--t) * 0.8)) scale(0.99); }
-  80% { transform: translate(-0.3vw, 0) rotate(calc(var(--t) * -0.2)) scale(1); }
-  100% { transform: none; }
+  from { transform: translate(-5vw, -120vh) rotate(calc(var(--t) * -6)) scale(1.2); }
 }
 
 @keyframes lift {
-  to { opacity: 0; transform: translate(4vw, -55vh) rotate(calc(var(--t) * 5)) scale(1.15); }
+  to { transform: translate(4vw, -120vh) rotate(calc(var(--t) * 5)) scale(1.15); }
 }
 
 .loader { display: none; }

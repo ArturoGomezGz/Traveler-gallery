@@ -204,9 +204,10 @@ if (loader) {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const scatter = document.querySelector(".scatter");
 
+document.querySelectorAll(".scatter-item img").forEach((image) => whenReady(image).then(() => image.classList.add("is-loaded")));
+
 if (scatter && document.documentElement.classList.contains("intro")) {
   const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.getBoundingClientRect().top < innerHeight);
-  sessionStorage.setItem("intro", "1");
   tiles.forEach((image, index) => {
     const box = image.getBoundingClientRect();
     image.style.setProperty("--dx", `${innerWidth / 2 - box.left - box.width / 2}px`);

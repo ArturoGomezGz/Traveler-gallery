@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script>const root = document.documentElement; root.classList.add("js"); root.classList.toggle("view-film", localStorage.getItem("albumView") === "film"); root.classList.toggle("intro", !sessionStorage.getItem("intro"))</script>
+  <script>const root = document.documentElement; root.classList.add("js", "intro"); root.classList.toggle("view-film", localStorage.getItem("albumView") === "film")</script>
   <title>{% block title %}Traveler Gallery{% endblock %}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

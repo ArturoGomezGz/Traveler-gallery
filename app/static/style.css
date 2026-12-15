@@ -262,6 +262,7 @@ a { color: inherit; text-decoration: none; }
 
 .intro .scatter-item img.is-shown { opacity: 1; }
 .scatter.is-spreading img { transition: transform 1.2s cubic-bezier(0.7, 0, 0.2, 1) var(--delay, 0s); }
+.intro .scatter-item, .scatter.is-spreading .scatter-item { pointer-events: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .intro .scatter-item img { opacity: 1; transform: none; }

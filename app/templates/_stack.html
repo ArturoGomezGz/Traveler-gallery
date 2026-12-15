@@ -83,7 +83,6 @@
 <footer class="album-end">
   <h2 class="album-end-title">{{ album.title }}</h2>
   <p class="album-end-count">{{ "%02d" | format(album.photos | length) }}<span>fotos</span></p>
-  {% if album.description %}<p class="album-end-description">{{ album.description }}</p>{% endif %}
 </footer>
 
 <dialog class="lightbox" id="lightbox">

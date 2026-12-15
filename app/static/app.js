@@ -203,6 +203,15 @@ if (loader) {
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const scatter = document.querySelector(".scatter");
+const stack = document.querySelector(".photo-stack");
+const end = document.querySelector(".album-end");
+
+if (stack && end) {
+  const reveal = () => end.style.setProperty("--reveal", Math.min(Math.max(1 - (stack.getBoundingClientRect().bottom - innerHeight) / (innerHeight * 0.6), 0), 1));
+  reveal();
+  addEventListener("scroll", () => requestAnimationFrame(reveal), { passive: true });
+  addEventListener("resize", () => requestAnimationFrame(reveal));
+}
 
 if (scatter) {
   const items = [...scatter.querySelectorAll(".scatter-item")];

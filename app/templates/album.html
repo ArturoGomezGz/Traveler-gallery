@@ -40,6 +40,18 @@
   </div>
 </details>
 {% endif %}
+{% if album.pending %}
+<div class="review-bar">
+  <span>Envío de {{ album.submission.name }} · por revisar</span>
+  <form method="post" action="/submissions/{{ album.submission.id }}/reject" data-confirm="¿Rechazar «{{ album.title }}»? Se borran sus fotos.">
+    <button class="button danger" type="submit">Rechazar</button>
+  </form>
+  <form method="post" action="/submissions/{{ album.submission.id }}/accept">
+    <input type="hidden" name="next" value="/albums/{{ album.id }}">
+    <button class="button solid" type="submit">Aceptar</button>
+  </form>
+</div>
+{% endif %}
 {% set download_base = "/photos/" %}
 {% set manage = request.session.admin %}
 {% include "_stack.html" %}

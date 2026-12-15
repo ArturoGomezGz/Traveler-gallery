@@ -2,27 +2,33 @@ import hashlib
 import io
 import os
 import secrets
+from datetime import UTC, datetime, timedelta
 from itertools import zip_longest
 from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.middleware.gzip import GZipMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
 from app import storage
-from app.db import Album, Base, Photo, SessionLocal, engine
+from app.db import Album, Base, Invite, Photo, SessionLocal, Submission, engine
 
 BASE_DIR = Path(__file__).parent
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 PUBLIC_GALLERY = os.getenv("PUBLIC_GALLERY", "").lower() == "true"
 VARIANT_SIZES = {"web": 2048, "thumb": 720}
+INVITE_DAYS = int(os.getenv("INVITE_DAYS", "7"))
+INVITE_DURATIONS = {1: "1 día", 3: "3 días", 7: "1 semana", 14: "2 semanas", 30: "1 mes", INVITE_DAYS: f"{INVITE_DAYS} días"}
+CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "")
+MAX_PHOTO_MB = int(os.getenv("MAX_PHOTO_MB", "60"))
+MAX_SUBMISSION_PHOTOS = int(os.getenv("MAX_SUBMISSION_PHOTOS", "500"))
 STATIC_DIR = BASE_DIR / "static"
 ASSET_VERSION = hashlib.sha1(b"".join(path.read_bytes() for path in sorted(STATIC_DIR.iterdir()))).hexdigest()[:10]
 
@@ -73,6 +79,51 @@ def get_album(album_id: int, db: Session):
     return album
 
 
+def get_invite(token: str, db: Session):
+    invite = db.scalar(select(Invite).where(Invite.token == token))
+    return invite if invite and invite.active else None
+
+
+def get_submission(submission_id: int, db: Session):
+    submission = db.get(Submission, submission_id)
+    if not submission:
+        raise HTTPException(status_code=404)
+    return submission
+
+
+def remove_album(album: Album, db: Session):
+    storage.delete([key for photo in album.photos for key in (photo.original_key, photo.web_key, photo.thumb_key)])
+    db.delete(album)
+    db.commit()
+
+
+def add_photo(album: Album, upload: UploadFile, position: int, db: Session):
+    data = upload.file.read()
+    try:
+        width, height, variants = render_variants(data)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
+        raise HTTPException(status_code=400, detail=f"{upload.filename} no es una imagen válida")
+    stem = uuid4().hex
+    extension = Path(upload.filename or "").suffix.lower() or ".jpg"
+    photo = Photo(
+        album=album,
+        filename=Path(upload.filename or f"{stem}{extension}").name,
+        content_type=upload.content_type or "application/octet-stream",
+        original_key=f"originals/{album.id}/{stem}{extension}",
+        web_key=f"web/{album.id}/{stem}.jpg",
+        thumb_key=f"thumbs/{album.id}/{stem}.jpg",
+        width=width,
+        height=height,
+        size_bytes=len(data),
+        position=position,
+    )
+    storage.put(photo.original_key, data, photo.content_type)
+    storage.put(photo.web_key, variants["web"], "image/jpeg")
+    storage.put(photo.thumb_key, variants["thumb"], "image/jpeg")
+    db.add(photo)
+    db.commit()
+
+
 def render_variants(data: bytes):
     image = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
     rgb = image.convert("RGB")
@@ -112,7 +163,13 @@ def logout(request: Request):
 
 @app.get("/", dependencies=[Depends(require_viewer)])
 def index(request: Request, db: Session = Depends(get_db)):
-    albums = db.scalars(select(Album).options(selectinload(Album.photos)).order_by(Album.created_at.desc())).all()
+    albums = db.scalars(
+        select(Album)
+        .outerjoin(Submission)
+        .where(or_(Submission.id.is_(None), Submission.status != "pending"))
+        .options(selectinload(Album.photos))
+        .order_by(Album.created_at.desc())
+    ).all()
     tiles = [photo for group in zip_longest(*[album.photos[:12] for album in albums]) for photo in group if photo]
     return templates.TemplateResponse(request, "index.html", {"albums": albums, "tiles": tiles})
 
@@ -127,7 +184,10 @@ def create_album(title: str = Form(...), description: str = Form(""), db: Sessio
 
 @app.get("/albums/{album_id}", dependencies=[Depends(require_viewer)])
 def album_detail(request: Request, album_id: int, db: Session = Depends(get_db)):
-    return templates.TemplateResponse(request, "album.html", {"album": get_album(album_id, db)})
+    album = get_album(album_id, db)
+    if album.pending and not request.session.get("admin"):
+        raise HTTPException(status_code=404)
+    return templates.TemplateResponse(request, "album.html", {"album": album})
 
 
 @app.post("/albums/{album_id}", dependencies=[Depends(require_admin)])
@@ -141,10 +201,7 @@ def update_album(album_id: int, title: str = Form(...), description: str = Form(
 
 @app.post("/albums/{album_id}/delete", dependencies=[Depends(require_admin)])
 def delete_album(album_id: int, db: Session = Depends(get_db)):
-    album = get_album(album_id, db)
-    storage.delete([key for photo in album.photos for key in (photo.original_key, photo.web_key, photo.thumb_key)])
-    db.delete(album)
-    db.commit()
+    remove_album(get_album(album_id, db), db)
     return RedirectResponse("/", status_code=303)
 
 
@@ -167,33 +224,8 @@ def unshare_album(album_id: int, db: Session = Depends(get_db)):
 @app.post("/albums/{album_id}/photos", dependencies=[Depends(require_admin)])
 def upload_photos(album_id: int, files: list[UploadFile], db: Session = Depends(get_db)):
     album = get_album(album_id, db)
-    position = len(album.photos)
-    for upload in files:
-        data = upload.file.read()
-        try:
-            width, height, variants = render_variants(data)
-        except (UnidentifiedImageError, OSError):
-            raise HTTPException(status_code=400, detail=f"{upload.filename} no es una imagen válida")
-        stem = uuid4().hex
-        extension = Path(upload.filename or "").suffix.lower() or ".jpg"
-        photo = Photo(
-            album=album,
-            filename=upload.filename or f"{stem}{extension}",
-            content_type=upload.content_type or "application/octet-stream",
-            original_key=f"originals/{album.id}/{stem}{extension}",
-            web_key=f"web/{album.id}/{stem}.jpg",
-            thumb_key=f"thumbs/{album.id}/{stem}.jpg",
-            width=width,
-            height=height,
-            size_bytes=len(data),
-            position=position,
-        )
-        storage.put(photo.original_key, data, photo.content_type)
-        storage.put(photo.web_key, variants["web"], "image/jpeg")
-        storage.put(photo.thumb_key, variants["thumb"], "image/jpeg")
-        db.add(photo)
-        db.commit()
-        position += 1
+    for position, upload in enumerate(files, start=len(album.photos)):
+        add_photo(album, upload, position, db)
     return RedirectResponse(f"/albums/{album_id}", status_code=303)
 
 
@@ -220,9 +252,9 @@ def delete_photo(photo_id: int, db: Session = Depends(get_db)):
 
 
 @app.get("/photos/{photo_id}/download", dependencies=[Depends(require_viewer)])
-def download_photo(photo_id: int, db: Session = Depends(get_db)):
+def download_photo(request: Request, photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
-    if not photo:
+    if not photo or (photo.album.pending and not request.session.get("admin")):
         raise HTTPException(status_code=404)
     return RedirectResponse(storage.url(photo.original_key, photo.filename))
 
@@ -241,3 +273,89 @@ def download_shared_photo(token: str, photo_id: int, db: Session = Depends(get_d
     if not photo or photo.album.share_token != token:
         raise HTTPException(status_code=404)
     return RedirectResponse(storage.url(photo.original_key, photo.filename))
+
+
+@app.get("/invites", dependencies=[Depends(require_admin)])
+def invites(request: Request, db: Session = Depends(get_db)):
+    return templates.TemplateResponse(
+        request,
+        "invites.html",
+        {
+            "invites": db.scalars(select(Invite).order_by(Invite.created_at.desc())).all(),
+            "submissions": db.scalars(
+                select(Submission)
+                .where(Submission.status == "pending")
+                .options(selectinload(Submission.album).selectinload(Album.photos))
+                .order_by(Submission.created_at)
+            ).all(),
+            "durations": dict(sorted(INVITE_DURATIONS.items())),
+            "default_days": INVITE_DAYS,
+        },
+    )
+
+
+@app.post("/invites", dependencies=[Depends(require_admin)])
+def create_invite(label: str = Form(""), days: int = Form(INVITE_DAYS), db: Session = Depends(get_db)):
+    db.add(Invite(token=secrets.token_urlsafe(12), label=label.strip(), expires_at=datetime.now(UTC).replace(tzinfo=None) + timedelta(days=max(days, 1))))
+    db.commit()
+    return RedirectResponse("/invites", status_code=303)
+
+
+@app.post("/invites/{invite_id}/delete", dependencies=[Depends(require_admin)])
+def delete_invite(invite_id: int, db: Session = Depends(get_db)):
+    invite = db.get(Invite, invite_id)
+    if invite:
+        db.delete(invite)
+        db.commit()
+    return RedirectResponse("/invites", status_code=303)
+
+
+@app.post("/submissions/{submission_id}/accept", dependencies=[Depends(require_admin)])
+def accept_submission(submission_id: int, next: str = Form("/invites"), db: Session = Depends(get_db)):
+    get_submission(submission_id, db).status = "accepted"
+    db.commit()
+    return RedirectResponse(next if next.startswith("/") and not next.startswith("//") else "/invites", status_code=303)
+
+
+@app.post("/submissions/{submission_id}/reject", dependencies=[Depends(require_admin)])
+def reject_submission(submission_id: int, db: Session = Depends(get_db)):
+    remove_album(get_submission(submission_id, db).album, db)
+    return RedirectResponse("/invites", status_code=303)
+
+
+@app.get("/i/{token}")
+def invite_page(request: Request, token: str, db: Session = Depends(get_db)):
+    invite = get_invite(token, db)
+    return templates.TemplateResponse(
+        request,
+        "invite.html",
+        {"invite": invite, "email": CONTACT_EMAIL, "max_mb": MAX_PHOTO_MB, "max_photos": MAX_SUBMISSION_PHOTOS},
+        status_code=200 if invite else 410,
+    )
+
+
+@app.post("/i/{token}/albums")
+def create_submission(token: str, name: str = Form(...), title: str = Form(...), description: str = Form(""), db: Session = Depends(get_db)):
+    invite = get_invite(token, db)
+    if not invite:
+        raise HTTPException(status_code=410, detail="Este link ya expiró")
+    album = Album(title=title.strip()[:200], description=description.strip())
+    db.add(Submission(album=album, invite_id=invite.id, name=name.strip()[:200]))
+    db.commit()
+    return {"upload_url": f"/i/{token}/albums/{album.id}/photos"}
+
+
+@app.post("/i/{token}/albums/{album_id}/photos")
+def upload_submission_photo(token: str, album_id: int, file: UploadFile, db: Session = Depends(get_db)):
+    invite = get_invite(token, db)
+    if not invite:
+        raise HTTPException(status_code=410, detail="Este link ya expiró")
+    album = get_album(album_id, db)
+    if not album.pending or album.submission.invite_id != invite.id:
+        raise HTTPException(status_code=404)
+    if len(album.photos) >= MAX_SUBMISSION_PHOTOS:
+        raise HTTPException(status_code=413, detail=f"Máximo {MAX_SUBMISSION_PHOTOS} fotos por envío")
+    if (file.size or 0) > MAX_PHOTO_MB * 1024 * 1024:
+        raise HTTPException(status_code=413, detail=f"{file.filename} pesa más de {MAX_PHOTO_MB} MB")
+    add_photo(album, file, len(album.photos), db)
+    return JSONResponse({"photos": len(album.photos)}, status_code=201)

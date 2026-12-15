@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text, create_engine, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
@@ -25,6 +25,11 @@ class Album(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     photos: Mapped[list["Photo"]] = relationship(back_populates="album", cascade="all, delete-orphan", order_by="Photo.position")
+    submission: Mapped["Submission | None"] = relationship(back_populates="album", cascade="all, delete-orphan")
+
+    @property
+    def pending(self):
+        return bool(self.submission and self.submission.status == "pending")
 
 
 class Photo(Base):
@@ -44,3 +49,34 @@ class Photo(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     album: Mapped[Album] = relationship(back_populates="photos")
+
+
+class Invite(Base):
+    __tablename__ = "invites"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    label: Mapped[str] = mapped_column(String(200), default="")
+    expires_at: Mapped[datetime] = mapped_column(DateTime)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    @property
+    def remaining(self):
+        return self.expires_at - datetime.now(UTC).replace(tzinfo=None)
+
+    @property
+    def active(self):
+        return self.remaining.total_seconds() > 0
+
+
+class Submission(Base):
+    __tablename__ = "submissions"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    album_id: Mapped[int] = mapped_column(ForeignKey("albums.id", ondelete="CASCADE"), unique=True, index=True)
+    invite_id: Mapped[int | None] = mapped_column(ForeignKey("invites.id", ondelete="SET NULL"), index=True)
+    name: Mapped[str] = mapped_column(String(200))
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    album: Mapped[Album] = relationship(back_populates="submission")

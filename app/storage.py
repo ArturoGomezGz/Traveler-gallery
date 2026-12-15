@@ -1,11 +1,15 @@
 import os
+import time
 from urllib.parse import quote
 
 import boto3
 from botocore.config import Config
 
 BUCKET = os.getenv("S3_BUCKET", "")
-URL_EXPIRES_SECONDS = int(os.getenv("S3_URL_EXPIRES_SECONDS", "3600"))
+URL_EXPIRES_SECONDS = int(os.getenv("S3_URL_EXPIRES_SECONDS", "604800"))
+CACHE_CONTROL = "public, max-age=31536000, immutable"
+
+signed_urls = {}
 
 client = boto3.client(
     "s3",
@@ -18,14 +22,19 @@ client = boto3.client(
 
 
 def put(key: str, data: bytes, content_type: str):
-    client.put_object(Bucket=BUCKET, Key=key, Body=data, ContentType=content_type)
+    client.put_object(Bucket=BUCKET, Key=key, Body=data, ContentType=content_type, CacheControl=CACHE_CONTROL)
 
 
 def url(key: str, download_name: str | None = None):
-    params = {"Bucket": BUCKET, "Key": key}
+    cached = signed_urls.get((key, download_name))
+    if cached and cached[1] > time.time():
+        return cached[0]
+    params = {"Bucket": BUCKET, "Key": key, "ResponseCacheControl": CACHE_CONTROL}
     if download_name:
         params["ResponseContentDisposition"] = f"attachment; filename*=UTF-8''{quote(download_name)}"
-    return client.generate_presigned_url("get_object", Params=params, ExpiresIn=URL_EXPIRES_SECONDS)
+    signed = client.generate_presigned_url("get_object", Params=params, ExpiresIn=URL_EXPIRES_SECONDS)
+    signed_urls[(key, download_name)] = (signed, time.time() + URL_EXPIRES_SECONDS / 2)
+    return signed
 
 
 def delete(keys: list[str]):

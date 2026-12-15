@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block body_class %}page-home{% endblock %}
 {% block nav %}
-<a href="#indice">Índice</a>
 {% if not request.session.admin %}<a href="/login">Entrar</a>{% endif %}
 {% endblock %}
 {% block content %}
@@ -31,17 +30,4 @@
   {% endfor %}
 </main>
 
-<footer class="index" id="indice">
-  <h2>Álbumes</h2>
-  <ol>
-    {% for album in albums %}
-    <li>
-      <a href="/albums/{{ album.id }}">
-        <span class="index-title">{{ album.title }}</span>
-        <span class="index-meta">{{ album.photos | length }} fotos</span>
-      </a>
-    </li>
-    {% endfor %}
-  </ol>
-</footer>
 {% endblock %}

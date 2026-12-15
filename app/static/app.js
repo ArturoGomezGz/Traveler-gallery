@@ -94,3 +94,39 @@ if (lightbox) {
     if (event.key === "ArrowRight") show(current + 1);
   });
 }
+
+const loader = document.querySelector("[data-loader]");
+const stackImages = [...document.querySelectorAll(".stack-item img")];
+const whenReady = (image) => image.decode().catch(() => {});
+
+stackImages.forEach((image) => whenReady(image).then(() => image.classList.add("is-loaded")));
+
+if (loader) {
+  const frames = [...loader.querySelectorAll(".frame")];
+  const reels = stackImages.slice(0, frames.length);
+  const count = loader.querySelector("[data-loader-count]");
+  const started = performance.now();
+  let exposed = 0;
+
+  const reveal = () => {
+    document.documentElement.classList.remove("is-loading");
+    loader.classList.add("is-leaving");
+    loader.addEventListener("transitionend", () => loader.classList.add("is-gone"), { once: true });
+  };
+
+  if (reels.every((image) => image.complete && image.naturalWidth)) {
+    loader.classList.add("is-gone");
+  } else {
+    document.documentElement.classList.add("is-loading");
+    reels.forEach((image, index) =>
+      whenReady(image).then(() => {
+        frames[index].classList.add("is-exposed");
+        exposed += 1;
+        count.textContent = String(exposed).padStart(2, "0");
+      })
+    );
+    Promise.race([Promise.all(reels.map(whenReady)), new Promise((resolve) => setTimeout(resolve, 12000))])
+      .then(() => new Promise((resolve) => setTimeout(resolve, Math.max(0, 900 - (performance.now() - started)))))
+      .then(reveal);
+  }
+}

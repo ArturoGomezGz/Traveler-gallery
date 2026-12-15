@@ -1,3 +1,4 @@
+import hashlib
 import io
 import os
 import secrets
@@ -6,6 +7,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from fastapi import Depends, FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
@@ -21,6 +23,8 @@ BASE_DIR = Path(__file__).parent
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 PUBLIC_GALLERY = os.getenv("PUBLIC_GALLERY", "").lower() == "true"
 VARIANT_SIZES = {"web": 2048, "thumb": 720}
+STATIC_DIR = BASE_DIR / "static"
+ASSET_VERSION = hashlib.sha1(b"".join(path.read_bytes() for path in sorted(STATIC_DIR.iterdir()))).hexdigest()[:10]
 
 Base.metadata.create_all(engine)
 
@@ -31,10 +35,20 @@ app.add_middleware(
     https_only=bool(os.getenv("RAILWAY_ENVIRONMENT")),
     max_age=60 * 60 * 24 * 30,
 )
-app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+app.add_middleware(GZipMiddleware, minimum_size=1024)
+app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.globals["photo_url"] = storage.url
+templates.env.globals["asset_version"] = ASSET_VERSION
+
+
+@app.middleware("http")
+async def cache_static(request: Request, call_next):
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        response.headers["Cache-Control"] = storage.CACHE_CONTROL
+    return response
 
 
 def get_db():

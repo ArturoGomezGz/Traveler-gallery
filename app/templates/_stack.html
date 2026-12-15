@@ -1,12 +1,20 @@
 {% set sizes = [86, 62, 76, 54, 70] %}
-{% set shifts = [-12, 9, 0, 15, -7] %}
-<h1 class="backdrop-title album-backdrop">{{ album.title }}</h1>
+{% set reels = album.photos[:8] %}
+{% if reels %}
+<div class="loader" data-loader aria-hidden="true">
+  <div class="film">
+    {% for photo in reels %}<span class="frame" style="background-image: url('{{ photo_url(photo.thumb_key) }}')"></span>{% endfor %}
+  </div>
+  <p class="loader-count"><span data-loader-count>00</span><span class="loader-total">/{{ "%02d" | format(reels | length) }}</span></p>
+  <p class="loader-label">Revelando el rollo</p>
+</div>
+{% endif %}
 <main class="photo-stack">
   {% for photo in album.photos %}
   {% set variant = photo.id * 7 % 5 %}
-  <figure class="stack-item" style="--h: {{ sizes[variant] }}vh; --x: {{ shifts[variant] }}vw">
+  <figure class="stack-item" style="--h: {{ sizes[variant] }}vh">
     <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ '/download' }}">
-      <img src="{{ photo_url(photo.web_key) }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" loading="lazy">
+      <img src="{{ photo_url(photo.web_key) }}" srcset="{{ photo_url(photo.thumb_key) }} 720w, {{ photo_url(photo.web_key) }} 2048w" sizes="min(92vw, {{ (sizes[variant] * photo.width / photo.height) | round(1) }}vh)" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" decoding="async"{% if loop.index <= 2 %} fetchpriority="high"{% endif %}>
     </a>
     {% if manage %}
     <figcaption class="photo-actions">

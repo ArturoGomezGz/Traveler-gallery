@@ -450,6 +450,7 @@ a { color: inherit; text-decoration: none; }
   z-index: 2;
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   gap: 2vh;
   padding: 76px 4vw 96px;

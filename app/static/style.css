@@ -292,12 +292,15 @@ a { color: inherit; text-decoration: none; }
   aspect-ratio: 3 / 2;
   padding: 0;
   border: none;
+  overflow: hidden;
   background: #2c2a26;
   cursor: pointer;
   transition: box-shadow 0.4s ease;
 }
 
 .film-frame img {
+  position: absolute;
+  inset: 0;
   display: block;
   width: 100%;
   height: 100%;

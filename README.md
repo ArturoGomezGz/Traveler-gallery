@@ -51,3 +51,7 @@ uvicorn app.main:app --reload --env-file .env
 ```
 
 Para el bucket en local sirve MinIO (`S3_ENDPOINT=http://localhost:9000`, `S3_URL_STYLE=path`).
+
+## Álbumes de muestra
+
+Con `SEED_SAMPLES=true`, al arrancar se crean tres álbumes con las fotos de `samples/`, solo si la base no tiene álbumes. Puedes quitar la variable cuando subas tus fotos.

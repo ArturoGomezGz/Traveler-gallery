@@ -1,3 +1,4 @@
+import colorsys
 import hashlib
 import io
 import os
@@ -45,6 +46,8 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE albums ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false"))
     if "client_ip" not in {column["name"] for column in inspect(connection).get_columns("submissions")}:
         connection.execute(text("ALTER TABLE submissions ADD COLUMN client_ip VARCHAR(64)"))
+    if "color" not in {column["name"] for column in inspect(connection).get_columns("photos")}:
+        connection.execute(text("ALTER TABLE photos ADD COLUMN color VARCHAR(7)"))
 
 app = FastAPI(title="Traveler Gallery")
 app.add_middleware(
@@ -174,6 +177,7 @@ def add_photo(album: Album, upload: UploadFile, position: int, db: Session):
         height=height,
         size_bytes=len(data),
         position=position,
+        color=photo_color(variants["thumb"]),
     )
     storage.put(photo.original_key, data, photo.content_type)
     storage.put(photo.web_key, variants["web"], "image/jpeg")
@@ -241,6 +245,15 @@ def render_variants(data: bytes):
         resized.save(buffer, "JPEG", quality=85, optimize=True, progressive=True)
         variants[name] = buffer.getvalue()
     return image.width, image.height, variants
+
+
+def photo_color(data: bytes):
+    image = Image.open(io.BytesIO(data)).convert("RGB")
+    image.thumbnail((64, 64))
+    colors = image.quantize(6).convert("RGB").getcolors()
+    rgb = max(colors, key=lambda item: item[0] * (0.2 + colorsys.rgb_to_hls(*(value / 255 for value in item[1]))[2]))[1]
+    hue, lightness, saturation = colorsys.rgb_to_hls(*(value / 255 for value in rgb))
+    return "#%02x%02x%02x" % tuple(round(value * 255) for value in colorsys.hls_to_rgb(hue, min(max(lightness, 0.3), 0.4), max(saturation, 0.55)))
 
 
 @app.get("/health")
@@ -600,3 +613,9 @@ def finish_invite_album(token: str, album_id: int, db: Session = Depends(get_db)
     album.submission.status = "pending"
     db.commit()
     return RedirectResponse(f"/i/{token}?closed={album.id}", status_code=303)
+
+
+with SessionLocal() as db:
+    for photo in db.scalars(select(Photo).where(Photo.color.is_(None))):
+        photo.color = photo_color(storage.get(photo.thumb_key))
+    db.commit()

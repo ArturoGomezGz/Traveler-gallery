@@ -54,6 +54,7 @@ class Photo(Base):
     width: Mapped[int]
     height: Mapped[int]
     size_bytes: Mapped[int]
+    color: Mapped[str | None] = mapped_column(String(7))
     position: Mapped[int] = mapped_column(default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

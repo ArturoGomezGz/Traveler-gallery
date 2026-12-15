@@ -83,7 +83,7 @@
   {% endfor %}
 </main>
 <footer class="album-end">
-  <h2 class="album-end-title">{{ album.title }}</h2>
+  <h2 class="album-end-title"><span>{{ album.title }}</span></h2>
   <p class="album-end-count">{{ "%02d" | format(album.photos | length) }}<span>fotos</span></p>
 </footer>
 

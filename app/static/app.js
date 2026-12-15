@@ -156,13 +156,14 @@ if (stack && end) {
     while (high - low > 1) {
       const size = (low + high) / 2;
       title.style.fontSize = `${size}px`;
-      title.scrollWidth > title.clientWidth || title.scrollHeight > title.clientHeight ? (high = size) : (low = size);
+      title.firstElementChild.offsetWidth > title.clientWidth || title.firstElementChild.offsetHeight > title.clientHeight ? (high = size) : (low = size);
     }
     title.style.fontSize = `${low}px`;
   };
   reveal();
   new ResizeObserver(fit).observe(end);
   document.fonts.ready.then(fit);
+  document.fonts.addEventListener("loadingdone", fit);
   addEventListener("scroll", () => requestAnimationFrame(reveal), { passive: true });
   addEventListener("resize", () => requestAnimationFrame(reveal));
 }

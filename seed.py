@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from sqlalchemy import func, select
+from sqlalchemy import select
 
 from app import storage
 from app.db import Album, Photo, SessionLocal
@@ -14,31 +14,33 @@ SAMPLE_ALBUMS = {
     "costa": ("Costa", "Horizonte, acantilados y atardecer."),
 }
 
-with SessionLocal() as db:
-    if os.getenv("SEED_SAMPLES", "").lower() == "true" and not db.scalar(select(func.count(Album.id))):
+if os.getenv("SEED_SAMPLES", "").lower() == "true":
+    with SessionLocal() as db:
         for folder, (title, description) in SAMPLE_ALBUMS.items():
-            album = Album(title=title, description=description)
+            album = db.scalar(select(Album).where(Album.title == title)) or Album(title=title, description=description)
             db.add(album)
             db.flush()
-            for position, path in enumerate(sorted((SAMPLES_DIR / folder).glob("*.jpg"))):
+            existing = {photo.filename for photo in album.photos}
+            for path in sorted((SAMPLES_DIR / folder).glob("*.jpg")):
+                if path.name in existing:
+                    continue
                 data = path.read_bytes()
                 width, height, variants = render_variants(data)
-                stem = path.stem
                 photo = Photo(
                     album=album,
                     filename=path.name,
                     content_type="image/jpeg",
-                    original_key=f"originals/{album.id}/{stem}.jpg",
-                    web_key=f"web/{album.id}/{stem}.jpg",
-                    thumb_key=f"thumbs/{album.id}/{stem}.jpg",
+                    original_key=f"originals/{album.id}/{path.stem}.jpg",
+                    web_key=f"web/{album.id}/{path.stem}.jpg",
+                    thumb_key=f"thumbs/{album.id}/{path.stem}.jpg",
                     width=width,
                     height=height,
                     size_bytes=len(data),
-                    position=position,
+                    position=len(album.photos),
                 )
                 storage.put(photo.original_key, data, photo.content_type)
                 storage.put(photo.web_key, variants["web"], "image/jpeg")
                 storage.put(photo.thumb_key, variants["thumb"], "image/jpeg")
                 db.add(photo)
             db.commit()
-        print("Álbumes de muestra creados")
+        print("Álbumes de muestra al día")

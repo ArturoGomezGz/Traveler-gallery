@@ -54,4 +54,4 @@ Para el bucket en local sirve MinIO (`S3_ENDPOINT=http://localhost:9000`, `S3_UR
 
 ## Álbumes de muestra
 
-Con `SEED_SAMPLES=true`, al arrancar se crean tres álbumes con las fotos de `samples/`, solo si la base no tiene álbumes. Puedes quitar la variable cuando subas tus fotos.
+Con `SEED_SAMPLES=true`, al arrancar se crean los tres álbumes de muestra con las fotos de `samples/` y se agregan las que falten. Ponla en `false` cuando no la necesites.

@@ -125,21 +125,19 @@ if (loader) {
     loader.addEventListener("transitionend", () => loader.classList.add("is-gone"), { once: true });
   };
 
-  if (reels.every((image) => image.complete && image.naturalWidth)) {
-    loader.classList.add("is-gone");
-  } else {
-    document.documentElement.classList.add("is-loading");
-    reels.forEach((image, index) =>
-      whenReady(image).then(() => {
+  document.documentElement.classList.add("is-loading");
+  reels.forEach((image, index) =>
+    whenReady(image)
+      .then(() => new Promise((resolve) => setTimeout(resolve, Math.max(0, ((index + 1) * 700) / reels.length - (performance.now() - started)))))
+      .then(() => {
         frames[index].classList.add("is-exposed");
         exposed += 1;
         count.textContent = String(exposed).padStart(2, "0");
       })
-    );
-    Promise.race([Promise.all(reels.map(whenReady)), new Promise((resolve) => setTimeout(resolve, 12000))])
-      .then(() => new Promise((resolve) => setTimeout(resolve, Math.max(0, 900 - (performance.now() - started)))))
-      .then(reveal);
-  }
+  );
+  Promise.race([Promise.all(reels.map(whenReady)), new Promise((resolve) => setTimeout(resolve, 12000))])
+    .then(() => new Promise((resolve) => setTimeout(resolve, Math.max(0, 1500 - (performance.now() - started)))))
+    .then(reveal);
 }
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

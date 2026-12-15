@@ -62,20 +62,6 @@
     <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ '/download' }}">
       <img src="{{ photo_url(photo.web_key) }}" srcset="{{ photo_url(photo.thumb_key) }} {{ (photo.width * [1, 720 / ([photo.width, photo.height] | max)] | min) | round | int }}w, {{ photo_url(photo.web_key) }} {{ (photo.width * [1, 2048 / ([photo.width, photo.height] | max)] | min) | round | int }}w" sizes="min(92vw, {{ (height * photo.width / photo.height) | round(1) }}vh)" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" decoding="async"{% if loop.index <= 2 %} fetchpriority="high"{% endif %}>
     </a>
-    {% if manage %}
-    <figcaption class="photo-actions">
-      <form method="post" action="/photos/{{ photo.id }}/cover">
-        <button class="icon-button" type="submit" title="Usar como portada"{% if album.cover_photo_id == photo.id %} aria-pressed="true"{% endif %}>
-          <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
-        </button>
-      </form>
-      <form method="post" action="/photos/{{ photo.id }}/delete" data-confirm="¿Borrar esta foto?">
-        <button class="icon-button" type="submit" title="Borrar foto">
-          <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
-        </button>
-      </form>
-    </figcaption>
-    {% endif %}
     </div>
   </figure>
   {% else %}

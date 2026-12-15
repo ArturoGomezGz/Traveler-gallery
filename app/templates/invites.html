@@ -1,7 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Invitaciones · Traveler Gallery{% endblock %}
 {% block body_class %}page-panel{% endblock %}
-{% block nav %}<a href="/">Álbumes</a>{% endblock %}
 {% block content %}
 <main class="panel">
   <section class="panel-section">
@@ -36,51 +35,5 @@
     </ul>
   </section>
 
-  <section class="panel-section">
-    <h2 class="panel-title">Por revisar <span class="index-meta">{{ pending | length }}</span></h2>
-    {% for submission in pending %}
-    {% set album = submission.album %}
-    <article class="submission">
-      <header class="submission-head">
-        <div>
-          <a class="submission-title" href="/albums/{{ album.id }}">{{ album.title }}</a>
-          <p class="index-meta">De {{ submission.name }} · {{ album.photos | length }} fotos</p>
-        </div>
-        <div class="submission-actions">
-          <form method="post" action="/submissions/{{ submission.id }}/reopen">
-            <button class="button" type="submit" title="Devolverlo abierto para que siga agregando o quitando fotos">Reabrir</button>
-          </form>
-          <form method="post" action="/submissions/{{ submission.id }}/reject" data-confirm="¿Rechazar «{{ album.title }}»? Se borran sus {{ album.photos | length }} fotos.">
-            <button class="button danger" type="submit">Rechazar</button>
-          </form>
-          <form method="post" action="/submissions/{{ submission.id }}/accept">
-            <button class="button solid" type="submit">Aceptar</button>
-          </form>
-        </div>
-      </header>
-      <a class="submission-thumbs" href="/albums/{{ album.id }}" aria-label="Ver todas las fotos">
-        {% for photo in album.photos[:12] %}<img src="{{ photo_url(photo.thumb_key) }}" alt="" loading="lazy">{% endfor %}
-        {% if album.photos | length > 12 %}<span class="submission-more">+{{ album.photos | length - 12 }}</span>{% endif %}
-      </a>
-    </article>
-    {% else %}
-    <p class="index-meta">No hay álbumes terminados por revisar.</p>
-    {% endfor %}
-  </section>
-
-  {% if drafts %}
-  <section class="panel-section">
-    <h2 class="panel-title">Abiertos <span class="index-meta">{{ drafts | length }}</span></h2>
-    <p class="index-meta">Todavía se están armando. Pasan a revisión cuando quien los sube los termina.</p>
-    <ul class="invite-list">
-      {% for submission in drafts %}
-      <li class="draft-row">
-        <a class="submission-title" href="/albums/{{ submission.album.id }}">{{ submission.album.title }}</a>
-        <span class="index-meta">De {{ submission.name }} · {{ submission.album.photos | length }} fotos</span>
-      </li>
-      {% endfor %}
-    </ul>
-  </section>
-  {% endif %}
 </main>
 {% endblock %}

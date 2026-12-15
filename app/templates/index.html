@@ -1,23 +1,11 @@
 {% extends "base.html" %}
 {% block body_class %}page-home{% endblock %}
 {% block nav %}
-{% if not request.session.admin %}<a href="/login">Entrar</a>{% endif %}
+<a href="/login">Entrar</a>
 {% endblock %}
 {% block content %}
 <h1 class="backdrop-title">Traveler Gallery</h1>
 
-{% if request.session.admin %}
-<details class="admin-panel">
-  <summary aria-label="Nuevo álbum">
-    <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
-  </summary>
-  <form method="post" action="/albums" class="stack-form">
-    <input name="title" placeholder="Nombre del álbum" required>
-    <input name="description" placeholder="Descripción (opcional)">
-    <button class="button solid" type="submit">Crear álbum</button>
-  </form>
-</details>
-{% endif %}
 
 <main class="scatter">
   {% for photo in tiles %}

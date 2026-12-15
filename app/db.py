@@ -1,7 +1,7 @@
 import os
 from datetime import UTC, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, Text, create_engine, func
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text, create_engine, false, func
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship, sessionmaker
 
 DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./gallery.db").replace("postgres://", "postgresql://", 1)
@@ -22,14 +22,23 @@ class Album(Base):
     description: Mapped[str] = mapped_column(Text, default="")
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     cover_photo_id: Mapped[int | None]
+    archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     photos: Mapped[list["Photo"]] = relationship(back_populates="album", cascade="all, delete-orphan", order_by="Photo.position")
     submission: Mapped["Submission | None"] = relationship(back_populates="album", cascade="all, delete-orphan")
 
     @property
+    def state(self):
+        if self.archived:
+            return "archived"
+        if self.submission and self.submission.status != "accepted":
+            return self.submission.status
+        return "published"
+
+    @property
     def unpublished(self):
-        return bool(self.submission and self.submission.status != "accepted")
+        return self.state != "published"
 
 
 class Photo(Base):

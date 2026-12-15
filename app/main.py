@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from PIL import Image, ImageOps, UnidentifiedImageError
-from sqlalchemy import or_, select, text
+from sqlalchemy import inspect, or_, select, text
 from sqlalchemy.orm import Session, selectinload
 from starlette.middleware.sessions import SessionMiddleware
 
@@ -31,12 +31,15 @@ CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "")
 MAX_PHOTO_MB = int(os.getenv("MAX_PHOTO_MB", "60"))
 MAX_SUBMISSION_PHOTOS = int(os.getenv("MAX_SUBMISSION_PHOTOS", "500"))
 STATIC_DIR = BASE_DIR / "static"
+ALBUM_STATES = {"published": "Publicado", "pending": "Por revisar", "open": "Abierto", "archived": "Archivado"}
 ASSET_VERSION = hashlib.sha1(b"".join(path.read_bytes() for path in sorted(STATIC_DIR.iterdir()))).hexdigest()[:10]
 
 Base.metadata.create_all(engine)
-if engine.dialect.name == "postgresql":
-    with engine.begin() as connection:
+with engine.begin() as connection:
+    if engine.dialect.name == "postgresql":
         connection.execute(text("ALTER TABLE invites ALTER COLUMN expires_at DROP NOT NULL"))
+    if "archived" not in {column["name"] for column in inspect(connection).get_columns("albums")}:
+        connection.execute(text("ALTER TABLE albums ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false"))
 
 app = FastAPI(title="Traveler Gallery")
 app.add_middleware(
@@ -96,6 +99,16 @@ def get_open_album(token: str, album_id: int, db: Session):
     if not album or not album.submission or album.submission.invite_id != invite.id or album.submission.status != "open":
         raise HTTPException(status_code=404)
     return album
+
+
+def photo_done(request: Request, photo: Photo, url: str):
+    if request.headers.get("accept") == "application/json":
+        return JSONResponse({"thumb": storage.url(photo.thumb_key), "width": photo.width, "height": photo.height})
+    return RedirectResponse(url, status_code=303)
+
+
+def safe_next(next: str):
+    return next if next.startswith("/") and not next.startswith("//") else "/admin"
 
 
 def get_submission(submission_id: int, db: Session):
@@ -219,22 +232,24 @@ def login_form(request: Request):
 def login(request: Request, password: str = Form(...)):
     if ADMIN_PASSWORD and secrets.compare_digest(password, ADMIN_PASSWORD):
         request.session["admin"] = True
-        return RedirectResponse("/", status_code=303)
+        return RedirectResponse("/admin", status_code=303)
     return templates.TemplateResponse(request, "login.html", {"error": True}, status_code=401)
 
 
 @app.post("/logout")
 def logout(request: Request):
     request.session.clear()
-    return RedirectResponse("/login", status_code=303)
+    return RedirectResponse("/", status_code=303)
 
 
 @app.get("/", dependencies=[Depends(require_viewer)])
 def index(request: Request, db: Session = Depends(get_db)):
+    if request.session.get("admin"):
+        return RedirectResponse("/admin", status_code=303)
     albums = db.scalars(
         select(Album)
         .outerjoin(Submission)
-        .where(or_(Submission.id.is_(None), Submission.status == "accepted"))
+        .where(Album.archived.is_(False), or_(Submission.id.is_(None), Submission.status == "accepted"))
         .options(selectinload(Album.photos))
         .order_by(Album.created_at.desc())
     ).all()
@@ -247,15 +262,50 @@ def create_album(title: str = Form(...), description: str = Form(""), db: Sessio
     album = Album(title=title.strip(), description=description.strip())
     db.add(album)
     db.commit()
-    return RedirectResponse(f"/albums/{album.id}", status_code=303)
+    return RedirectResponse(f"/admin/albums/{album.id}", status_code=303)
 
 
 @app.get("/albums/{album_id}", dependencies=[Depends(require_viewer)])
 def album_detail(request: Request, album_id: int, db: Session = Depends(get_db)):
+    if request.session.get("admin"):
+        return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
     album = get_album(album_id, db)
-    if album.unpublished and not request.session.get("admin"):
+    if album.unpublished:
         raise HTTPException(status_code=404)
     return templates.TemplateResponse(request, "album.html", {"album": album})
+
+
+@app.get("/admin", dependencies=[Depends(require_admin)])
+def admin_albums(request: Request, estado: str = "", db: Session = Depends(get_db)):
+    albums = db.scalars(select(Album).options(selectinload(Album.photos), selectinload(Album.submission)).order_by(Album.created_at.desc())).all()
+    counts = {state: sum(album.state == state for album in albums) for state in ALBUM_STATES}
+    return templates.TemplateResponse(
+        request,
+        "admin.html",
+        {"albums": [album for album in albums if not estado or album.state == estado], "counts": counts, "total": len(albums), "estado": estado, "states": ALBUM_STATES},
+    )
+
+
+@app.get("/admin/albums/{album_id}", dependencies=[Depends(require_admin)])
+def admin_album(request: Request, album_id: int, db: Session = Depends(get_db)):
+    return templates.TemplateResponse(request, "admin_album.html", {"album": get_album(album_id, db), "states": ALBUM_STATES, "max_mb": MAX_PHOTO_MB})
+
+
+@app.post("/albums/{album_id}/archive", dependencies=[Depends(require_admin)])
+def archive_album(album_id: int, next: str = Form("/admin"), db: Session = Depends(get_db)):
+    get_album(album_id, db).archived = True
+    db.commit()
+    return RedirectResponse(safe_next(next), status_code=303)
+
+
+@app.post("/albums/{album_id}/publish", dependencies=[Depends(require_admin)])
+def publish_album(album_id: int, next: str = Form("/admin"), db: Session = Depends(get_db)):
+    album = get_album(album_id, db)
+    album.archived = False
+    if album.submission:
+        album.submission.status = "accepted"
+    db.commit()
+    return RedirectResponse(safe_next(next), status_code=303)
 
 
 @app.post("/albums/{album_id}", dependencies=[Depends(require_admin)])
@@ -264,13 +314,13 @@ def update_album(album_id: int, title: str = Form(...), description: str = Form(
     album.title = title.strip()
     album.description = description.strip()
     db.commit()
-    return RedirectResponse(f"/albums/{album_id}", status_code=303)
+    return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
 
 
 @app.post("/albums/{album_id}/delete", dependencies=[Depends(require_admin)])
 def delete_album(album_id: int, db: Session = Depends(get_db)):
     remove_album(get_album(album_id, db), db)
-    return RedirectResponse("/", status_code=303)
+    return RedirectResponse("/admin", status_code=303)
 
 
 @app.post("/albums/{album_id}/share", dependencies=[Depends(require_admin)])
@@ -278,7 +328,7 @@ def share_album(album_id: int, db: Session = Depends(get_db)):
     album = get_album(album_id, db)
     album.share_token = secrets.token_urlsafe(16)
     db.commit()
-    return RedirectResponse(f"/albums/{album_id}", status_code=303)
+    return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
 
 
 @app.post("/albums/{album_id}/unshare", dependencies=[Depends(require_admin)])
@@ -286,7 +336,7 @@ def unshare_album(album_id: int, db: Session = Depends(get_db)):
     album = get_album(album_id, db)
     album.share_token = None
     db.commit()
-    return RedirectResponse(f"/albums/{album_id}", status_code=303)
+    return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
 
 
 @app.post("/albums/{album_id}/photos", dependencies=[Depends(require_admin)])
@@ -294,35 +344,35 @@ def upload_photos(album_id: int, files: list[UploadFile], db: Session = Depends(
     album = get_album(album_id, db)
     for position, upload in enumerate(files, start=len(album.photos)):
         add_photo(album, upload, position, db)
-    return RedirectResponse(f"/albums/{album_id}", status_code=303)
+    return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
 
 
 @app.post("/photos/{photo_id}/cover", dependencies=[Depends(require_admin)])
-def set_cover(photo_id: int, db: Session = Depends(get_db)):
+def set_cover(request: Request, photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
     make_cover(photo, db)
-    return RedirectResponse(f"/albums/{photo.album_id}", status_code=303)
+    return photo_done(request, photo, f"/admin/albums/{photo.album_id}#photo-{photo.id}")
 
 
 @app.post("/photos/{photo_id}/rotate", dependencies=[Depends(require_admin)])
-def rotate_admin_photo(photo_id: int, turns: int = Form(...), db: Session = Depends(get_db)):
+def rotate_admin_photo(request: Request, photo_id: int, turns: int = Form(...), db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
     rotate_photo(photo, turns, db)
-    return RedirectResponse(f"/albums/{photo.album_id}", status_code=303)
+    return photo_done(request, photo, f"/admin/albums/{photo.album_id}#photo-{photo.id}")
 
 
 @app.post("/photos/{photo_id}/delete", dependencies=[Depends(require_admin)])
-def delete_photo(photo_id: int, db: Session = Depends(get_db)):
+def delete_photo(request: Request, photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
     album_id = photo.album_id
     remove_photo(photo, db)
-    return RedirectResponse(f"/albums/{album_id}", status_code=303)
+    return photo_done(request, photo, f"/admin/albums/{album_id}")
 
 
 @app.get("/photos/{photo_id}/download", dependencies=[Depends(require_viewer)])
@@ -336,7 +386,7 @@ def download_photo(request: Request, photo_id: int, db: Session = Depends(get_db
 @app.get("/s/{token}")
 def shared_album(request: Request, token: str, db: Session = Depends(get_db)):
     album = db.scalar(select(Album).where(Album.share_token == token))
-    if not album:
+    if not album or album.archived:
         raise HTTPException(status_code=404)
     return templates.TemplateResponse(request, "shared.html", {"album": album})
 
@@ -344,7 +394,7 @@ def shared_album(request: Request, token: str, db: Session = Depends(get_db)):
 @app.get("/s/{token}/photos/{photo_id}/download")
 def download_shared_photo(token: str, photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
-    if not photo or photo.album.share_token != token:
+    if not photo or photo.album.share_token != token or photo.album.archived:
         raise HTTPException(status_code=404)
     return RedirectResponse(storage.url(photo.original_key, photo.filename))
 
@@ -352,19 +402,11 @@ def download_shared_photo(token: str, photo_id: int, db: Session = Depends(get_d
 
 @app.get("/invites", dependencies=[Depends(require_admin)])
 def invites(request: Request, db: Session = Depends(get_db)):
-    submissions = db.scalars(
-        select(Submission)
-        .where(Submission.status.in_(["open", "pending"]))
-        .options(selectinload(Submission.album).selectinload(Album.photos))
-        .order_by(Submission.created_at)
-    ).all()
     return templates.TemplateResponse(
         request,
         "invites.html",
         {
             "invites": db.scalars(select(Invite).order_by(Invite.created_at.desc())).all(),
-            "pending": [submission for submission in submissions if submission.status == "pending"],
-            "drafts": [submission for submission in submissions if submission.status == "open"],
             "durations": dict(sorted(INVITE_DURATIONS.items(), key=lambda item: item[0] or float("inf"))),
             "default_days": INVITE_DAYS,
         },
@@ -388,24 +430,13 @@ def delete_invite(invite_id: int, db: Session = Depends(get_db)):
     return RedirectResponse("/invites", status_code=303)
 
 
-@app.post("/submissions/{submission_id}/accept", dependencies=[Depends(require_admin)])
-def accept_submission(submission_id: int, next: str = Form("/invites"), db: Session = Depends(get_db)):
-    get_submission(submission_id, db).status = "accepted"
-    db.commit()
-    return RedirectResponse(next if next.startswith("/") and not next.startswith("//") else "/invites", status_code=303)
-
-
 @app.post("/submissions/{submission_id}/reopen", dependencies=[Depends(require_admin)])
-def reopen_submission(submission_id: int, next: str = Form("/invites"), db: Session = Depends(get_db)):
-    get_submission(submission_id, db).status = "open"
+def reopen_submission(submission_id: int, next: str = Form("/admin"), db: Session = Depends(get_db)):
+    submission = get_submission(submission_id, db)
+    submission.status = "open"
+    submission.album.archived = False
     db.commit()
-    return RedirectResponse(next if next.startswith("/") and not next.startswith("//") else "/invites", status_code=303)
-
-
-@app.post("/submissions/{submission_id}/reject", dependencies=[Depends(require_admin)])
-def reject_submission(submission_id: int, db: Session = Depends(get_db)):
-    remove_album(get_submission(submission_id, db).album, db)
-    return RedirectResponse("/invites", status_code=303)
+    return RedirectResponse(safe_next(next), status_code=303)
 
 
 @app.get("/i/{token}")
@@ -473,33 +504,33 @@ def upload_invite_photos(token: str, album_id: int, files: list[UploadFile], db:
 
 
 @app.post("/i/{token}/photos/{photo_id}/delete")
-def delete_invite_photo(token: str, photo_id: int, db: Session = Depends(get_db)):
+def delete_invite_photo(request: Request, token: str, photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
     album = get_open_album(token, photo.album_id, db)
     remove_photo(photo, db)
-    return RedirectResponse(f"/i/{token}/albums/{album.id}", status_code=303)
+    return photo_done(request, photo, f"/i/{token}/albums/{album.id}")
 
 
 @app.post("/i/{token}/photos/{photo_id}/cover")
-def set_invite_cover(token: str, photo_id: int, db: Session = Depends(get_db)):
+def set_invite_cover(request: Request, token: str, photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
     album = get_open_album(token, photo.album_id, db)
     make_cover(photo, db)
-    return RedirectResponse(f"/i/{token}/albums/{album.id}", status_code=303)
+    return photo_done(request, photo, f"/i/{token}/albums/{album.id}")
 
 
 @app.post("/i/{token}/photos/{photo_id}/rotate")
-def rotate_invite_photo(token: str, photo_id: int, turns: int = Form(...), db: Session = Depends(get_db)):
+def rotate_invite_photo(request: Request, token: str, photo_id: int, turns: int = Form(...), db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
     album = get_open_album(token, photo.album_id, db)
     rotate_photo(photo, turns, db)
-    return RedirectResponse(f"/i/{token}/albums/{album.id}#photo-{photo.id}", status_code=303)
+    return photo_done(request, photo, f"/i/{token}/albums/{album.id}#photo-{photo.id}")
 
 
 @app.post("/i/{token}/albums/{album_id}/finish")

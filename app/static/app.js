@@ -269,3 +269,61 @@ if (film) {
     if (event.key.startsWith("Arrow") || (event.key === " " && !event.target.closest("button, a"))) event.preventDefault();
   });
 }
+
+document.querySelectorAll("[data-photo-grid]").forEach((grid) => {
+  const reorder = (change) => {
+    const before = new Map([...grid.children].map((li) => [li, li.getBoundingClientRect()]));
+    change();
+    [...grid.children].forEach((li) => {
+      const from = before.get(li);
+      const to = li.getBoundingClientRect();
+      if (from && (from.left !== to.left || from.top !== to.top)) {
+        li.animate([{ transform: `translate(${from.left - to.left}px, ${from.top - to.top}px)` }, { transform: "none" }], { duration: 450, easing: "cubic-bezier(0.3, 0.7, 0.3, 1)" });
+      }
+    });
+  };
+
+  grid.addEventListener("submit", async (event) => {
+    const form = event.target.closest("form[data-photo-action]");
+    if (!form || event.defaultPrevented) return;
+    event.preventDefault();
+    const item = form.closest("li");
+    const frame = item.querySelector(".photo-frame");
+    const action = form.dataset.photoAction;
+    const turns = Number(form.elements.turns?.value || 0);
+    if (item.classList.contains("is-busy")) return;
+    item.classList.add("is-busy");
+    if (action === "rotate") frame.style.transform = `rotate(${turns === 1 ? 90 : -90}deg)`;
+    if (action === "delete") item.classList.add("is-leaving");
+    const response = await fetch(form.action, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } }).catch(() => null);
+    if (!response || !response.ok) {
+      frame.style.transform = "";
+      item.classList.remove("is-busy", "is-leaving");
+      alert("No se pudo guardar el cambio. Intenta de nuevo.");
+      return;
+    }
+    const photo = await response.json();
+    if (action === "delete") {
+      reorder(() => item.remove());
+      document.querySelectorAll("[data-photo-count]").forEach((count) => (count.textContent = grid.children.length));
+      if (!grid.children.length) location.reload();
+    } else if (action === "cover") {
+      reorder(() => grid.prepend(item));
+    } else {
+      const image = new Image();
+      image.src = photo.thumb;
+      await image.decode().catch(() => {});
+      const img = frame.querySelector("img");
+      frame.classList.add("is-instant");
+      frame.style.transform = "";
+      frame.style.setProperty("--r", photo.width / photo.height);
+      img.src = photo.thumb;
+      img.width = photo.width;
+      img.height = photo.height;
+      frame.offsetWidth;
+      frame.classList.remove("is-instant");
+    }
+    grid.querySelectorAll("[data-photo-action=cover] button").forEach((button, index) => (index ? button.removeAttribute("aria-pressed") : button.setAttribute("aria-pressed", "true")));
+    item.classList.remove("is-busy");
+  });
+});

@@ -7,7 +7,7 @@
   <section class="stack-form">
     <p class="kicker">Álbum abierto</p>
     <h1 class="display">{{ album.title }}</h1>
-    <p class="index-meta">De {{ album.submission.name }} · {{ album.photos | length }} fotos</p>
+    <p class="index-meta">De {{ album.submission.name }} · <span data-photo-count>{{ album.photos | length }}</span> fotos</p>
   </section>
 
   <form class="dropzone" method="post" action="/i/{{ token }}/albums/{{ album.id }}/photos" enctype="multipart/form-data" data-upload data-max-mb="{{ max_mb }}">

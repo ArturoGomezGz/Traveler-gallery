@@ -204,14 +204,25 @@ if (loader) {
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const scatter = document.querySelector(".scatter");
 
+if (scatter) {
+  const items = [...scatter.querySelectorAll(".scatter-item")];
+  const place = () => items.forEach((item) => item.style.setProperty("--y", scatter.offsetTop + item.offsetTop + item.offsetHeight / 2));
+  const follow = () => scatter.style.setProperty("--scroll", scrollY + innerHeight / 2);
+  place();
+  follow();
+  addEventListener("scroll", () => requestAnimationFrame(follow), { passive: true });
+  addEventListener("resize", () => requestAnimationFrame(() => (place(), follow())));
+}
+
 document.querySelectorAll(".scatter-item img").forEach((image) => whenReady(image).then(() => image.classList.add("is-loaded")));
 
 if (scatter && document.documentElement.classList.contains("intro")) {
   const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.getBoundingClientRect().top < innerHeight);
   tiles.forEach((image, index) => {
     const box = image.getBoundingClientRect();
-    image.style.setProperty("--dx", `${innerWidth / 2 - box.left - box.width / 2}px`);
-    image.style.setProperty("--dy", `${innerHeight / 2 - box.top - box.height / 2}px`);
+    const depth = parseFloat(getComputedStyle(image.parentElement).scale) || 1;
+    image.style.setProperty("--dx", `${(innerWidth / 2 - box.left - box.width / 2) / depth}px`);
+    image.style.setProperty("--dy", `${(innerHeight / 2 - box.top - box.height / 2) / depth}px`);
     image.style.setProperty("--delay", `${index * 50}ms`);
   });
   tiles

@@ -21,7 +21,7 @@
 
 <main class="scatter">
   {% for photo in tiles %}
-  <a class="scatter-item" href="/albums/{{ photo.album_id }}">
+  <a class="scatter-item" href="/albums/{{ photo.album_id }}" style="--z: {{ photo.id * 13 % 5 }}">
     <img src="{{ photo_url(photo.thumb_key) }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.album.title }}" loading="lazy">
     <span class="scatter-label">{{ photo.album.title }}</span>
   </a>

@@ -162,9 +162,7 @@ a { color: inherit; text-decoration: none; }
 
 .stack-item img {
   display: block;
-  max-height: min(var(--h), calc(100vh - 96px));
-  max-width: min(92vw, 1800px);
-  width: auto;
+  width: min(92vw, 1800px, calc(min(var(--h), 100vh - 96px) * var(--r)));
   height: auto;
   box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.45);
 }
@@ -843,7 +841,7 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
   .scatter-item:nth-child(3n + 2) { transform: translateY(calc(var(--tile) * 0.6)); }
   .stack-item { margin-top: 36vh; padding: 56px 0 16px; }
   .film { gap: 6px; padding: 16px 8px; }
-  .stack-item img { max-height: min(var(--h), 78vh, calc(100vh - 80px)); }
+  .stack-item img { width: min(92vw, calc(min(var(--h), 80vh, 100vh - 80px) * var(--r))); }
   .photo-actions { opacity: 1; }
   .topbar { padding: 14px 16px; }
   .view-film .film-view { grid-template-columns: 1fr; grid-template-rows: 1fr auto; gap: 14px; padding: 56px 0 0; }

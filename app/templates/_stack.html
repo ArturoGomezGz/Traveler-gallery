@@ -14,14 +14,14 @@
 <section class="film-view" data-film aria-label="Vista rollo">
   <nav class="film-strip" aria-label="Rollo">
     {% for photo in album.photos %}
-    <button class="film-frame{% if loop.first %} is-active{% endif %}" type="button" data-src="{{ photo_url(photo.web_key) }}" data-srcset="{{ photo_url(photo.thumb_key) }} 720w, {{ photo_url(photo.web_key) }} 2048w" data-download="{{ download_base ~ photo.id ~ '/download' }}" data-alt="{{ photo.filename }}" aria-label="Foto {{ loop.index }}">
+    <button class="film-frame{% if loop.first %} is-active{% endif %}" type="button" data-src="{{ photo_url(photo.web_key) }}" data-srcset="{{ photo_url(photo.thumb_key) }} {{ (photo.width * [1, 720 / ([photo.width, photo.height] | max)] | min) | round | int }}w, {{ photo_url(photo.web_key) }} {{ (photo.width * [1, 2048 / ([photo.width, photo.height] | max)] | min) | round | int }}w" data-download="{{ download_base ~ photo.id ~ '/download' }}" data-alt="{{ photo.filename }}" aria-label="Foto {{ loop.index }}">
       <img src="{{ photo_url(photo.thumb_key) }}" alt="" loading="lazy" decoding="async">
       <span class="film-number">{{ "%02d" | format(loop.index) }}</span>
     </button>
     {% endfor %}
   </nav>
   <figure class="film-stage">
-    <img class="film-photo" data-film-photo src="{{ photo_url(first.web_key) }}" srcset="{{ photo_url(first.thumb_key) }} 720w, {{ photo_url(first.web_key) }} 2048w" sizes="(max-width: 760px) 100vw, 70vw" alt="{{ first.filename }}" decoding="async">
+    <img class="film-photo" data-film-photo src="{{ photo_url(first.web_key) }}" srcset="{{ photo_url(first.thumb_key) }} {{ (first.width * [1, 720 / ([first.width, first.height] | max)] | min) | round | int }}w, {{ photo_url(first.web_key) }} {{ (first.width * [1, 2048 / ([first.width, first.height] | max)] | min) | round | int }}w" sizes="(max-width: 760px) 100vw, 70vw" alt="{{ first.filename }}" decoding="async">
     <p class="film-count"><span data-film-count>01</span><span class="loader-total">/{{ "%02d" | format(album.photos | length) }}</span></p>
     <figcaption class="film-controls">
       <button class="icon-button" type="button" data-film-restart aria-label="Volver al inicio" title="Volver al inicio">
@@ -54,11 +54,11 @@
 {% endif %}
 <main class="photo-stack">
   {% for photo in album.photos %}
-  {% set variant = photo.id * 7 % 5 %}
-  <figure class="stack-item" style="--h: {{ sizes[variant] }}vh">
+  {% set height = 100 if photo.height > photo.width else sizes[photo.id * 7 % 5] %}
+  <figure class="stack-item" style="--h: {{ height }}vh; --r: {{ (photo.width / photo.height) | round(4) }}">
     <div class="stack-photo">
     <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ '/download' }}">
-      <img src="{{ photo_url(photo.web_key) }}" srcset="{{ photo_url(photo.thumb_key) }} 720w, {{ photo_url(photo.web_key) }} 2048w" sizes="min(92vw, {{ (sizes[variant] * photo.width / photo.height) | round(1) }}vh)" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" decoding="async"{% if loop.index <= 2 %} fetchpriority="high"{% endif %}>
+      <img src="{{ photo_url(photo.web_key) }}" srcset="{{ photo_url(photo.thumb_key) }} {{ (photo.width * [1, 720 / ([photo.width, photo.height] | max)] | min) | round | int }}w, {{ photo_url(photo.web_key) }} {{ (photo.width * [1, 2048 / ([photo.width, photo.height] | max)] | min) | round | int }}w" sizes="min(92vw, {{ (height * photo.width / photo.height) | round(1) }}vh)" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" decoding="async"{% if loop.index <= 2 %} fetchpriority="high"{% endif %}>
     </a>
     {% if manage %}
     <figcaption class="photo-actions">

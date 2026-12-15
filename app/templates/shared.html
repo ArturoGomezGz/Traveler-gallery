@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ album.title }}{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>{{ album.title }}</h1>
+  {% if album.description %}<p class="lead">{{ album.description }}</p>{% endif %}
+</section>
+
+{% set download_base = "/s/" ~ album.share_token ~ "/photos/" %}
+{% set download_suffix = "/download" %}
+{% set admin = False %}
+{% include "_grid.html" %}
+{% endblock %}

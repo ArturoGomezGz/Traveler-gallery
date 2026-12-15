@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block nav %}{% include "_nav_admin.html" %}{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Álbumes</h1>
+  <form method="post" action="/albums" class="inline-form">
+    <input name="title" placeholder="Nombre del álbum" required>
+    <input name="description" placeholder="Descripción (opcional)">
+    <button class="button primary" type="submit">Crear álbum</button>
+  </form>
+</section>
+
+{% if albums %}
+<section class="album-grid">
+  {% for album in albums %}
+  {% set cover = (album.photos | selectattr("id", "equalto", album.cover_photo_id) | first) or (album.photos | first) %}
+  <a class="album-card" href="/albums/{{ album.id }}">
+    <div class="album-cover">
+      {% if cover %}<img src="{{ photo_url(cover.thumb_key) }}" alt="{{ album.title }}" loading="lazy">{% endif %}
+    </div>
+    <div class="album-meta">
+      <h2>{{ album.title }}</h2>
+      <p>{{ album.photos | length }} fotos{% if album.share_token %} · compartido{% endif %}</p>
+    </div>
+  </a>
+  {% endfor %}
+</section>
+{% else %}
+<p class="empty">Todavía no hay álbumes. Crea el primero arriba.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Entrar · Traveler Gallery{% endblock %}
+{% block content %}
+<section class="card narrow">
+  <h1>Entrar</h1>
+  <form method="post" action="/login" class="stack">
+    <label>Contraseña
+      <input type="password" name="password" required autofocus>
+    </label>
+    {% if error %}<p class="error">Contraseña incorrecta.</p>{% endif %}
+    <button class="button primary" type="submit">Entrar</button>
+  </form>
+</section>
+{% endblock %}

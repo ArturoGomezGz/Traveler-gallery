@@ -1,0 +1,43 @@
+<section class="photo-grid">
+  {% for photo in album.photos %}
+  <figure class="tile">
+    <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ download_suffix }}">
+      <img src="{{ photo_url(photo.thumb_key) }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" loading="lazy">
+    </a>
+    {% if admin %}
+    <figcaption class="tile-actions">
+      <form method="post" action="/photos/{{ photo.id }}/cover">
+        <button class="icon-button" type="submit" title="Usar como portada"{% if album.cover_photo_id == photo.id %} aria-pressed="true"{% endif %}>
+          <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+        </button>
+      </form>
+      <form method="post" action="/photos/{{ photo.id }}/delete" data-confirm="¿Borrar esta foto?">
+        <button class="icon-button" type="submit" title="Borrar foto">
+          <svg viewBox="0 0 24 24"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13"/></svg>
+        </button>
+      </form>
+    </figcaption>
+    {% endif %}
+  </figure>
+  {% else %}
+  <p class="empty">Este álbum todavía no tiene fotos.</p>
+  {% endfor %}
+</section>
+
+<dialog class="lightbox" id="lightbox">
+  <img alt="">
+  <div class="lightbox-controls">
+    <button class="icon-button" type="button" data-prev title="Anterior">
+      <svg viewBox="0 0 24 24"><path d="M6 5v14M19 5L9 12l10 7z"/></svg>
+    </button>
+    <button class="icon-button" type="button" data-next title="Siguiente">
+      <svg viewBox="0 0 24 24"><path d="M18 5v14M5 5l10 7-10 7z"/></svg>
+    </button>
+    <a class="icon-button" data-download-link title="Descargar original">
+      <svg viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg>
+    </a>
+    <button class="icon-button" type="button" data-close title="Cerrar">
+      <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>
+    </button>
+  </div>
+</dialog>

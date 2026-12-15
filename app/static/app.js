@@ -147,7 +147,28 @@ const end = document.querySelector(".album-end");
 
 if (stack && end) {
   const title = end.querySelector(".album-end-title");
-  const reveal = () => end.style.setProperty("--reveal", Math.min(Math.max(1 - (stack.getBoundingClientRect().bottom - innerHeight) / (innerHeight * 0.6), 0), 1));
+  const items = [...stack.querySelectorAll(".stack-item")];
+  const dialog = document.querySelector("#lightbox");
+  let step = 1;
+  let busy = false;
+  let wheel = 0;
+  let spent = false;
+  let lastWheel = 0;
+  let touchY = 0;
+  const go = (next) => {
+    const root = document.documentElement;
+    if (busy || next < 1 || next > items.length + 1 || root.classList.contains("is-loading") || root.classList.contains("view-film") || dialog?.open) return;
+    busy = true;
+    if (next > step) next > items.length ? end.classList.add("is-shown") : items[step].classList.add("is-down");
+    else if (step > items.length) end.classList.remove("is-shown");
+    else {
+      const item = items[step - 1];
+      item.classList.replace("is-down", "is-lifted");
+      item.addEventListener("animationend", () => item.classList.remove("is-lifted"), { once: true });
+    }
+    step = next;
+    wait(750).then(() => (busy = false));
+  };
   const fit = () => {
     let low = 16;
     let high = title.clientHeight * 1.2;
@@ -158,12 +179,28 @@ if (stack && end) {
     }
     title.style.fontSize = `${low}px`;
   };
-  reveal();
   new ResizeObserver(fit).observe(end);
   document.fonts.ready.then(fit);
   document.fonts.addEventListener("loadingdone", fit);
-  addEventListener("scroll", () => requestAnimationFrame(reveal), { passive: true });
-  addEventListener("resize", () => requestAnimationFrame(reveal));
+  addEventListener("wheel", (event) => {
+    if (event.timeStamp - lastWheel > 200) [wheel, spent] = [0, false];
+    lastWheel = event.timeStamp;
+    wheel += event.deltaY + event.deltaX;
+    if (spent || Math.abs(wheel) < 30) return;
+    spent = true;
+    go(step + Math.sign(wheel));
+  }, { passive: true });
+  addEventListener("touchstart", (event) => (touchY = event.touches[0].clientY), { passive: true });
+  addEventListener("touchend", (event) => {
+    const delta = touchY - event.changedTouches[0].clientY;
+    if (Math.abs(delta) > 40) go(step + Math.sign(delta));
+  }, { passive: true });
+  document.addEventListener("keydown", (event) => {
+    const direction = ["ArrowDown", "PageDown", "ArrowRight", " "].includes(event.key) ? 1 : ["ArrowUp", "PageUp", "ArrowLeft"].includes(event.key) ? -1 : 0;
+    if (!direction || event.repeat || event.target.closest("a, button, input, textarea, select")) return;
+    event.preventDefault();
+    go(step + direction);
+  });
 }
 
 if (scatter) {

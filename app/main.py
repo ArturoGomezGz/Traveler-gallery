@@ -1,6 +1,6 @@
-import colorsys
 import hashlib
 import io
+import math
 import os
 import secrets
 from datetime import UTC, datetime, timedelta
@@ -36,6 +36,7 @@ QUICK_UPLOAD_DAYS = int(os.getenv("QUICK_UPLOAD_DAYS", "7"))
 QUICK_UPLOAD_PERIOD = {1: "hoy", 7: "esta semana", 30: "este mes"}.get(QUICK_UPLOAD_DAYS, f"estos {QUICK_UPLOAD_DAYS} días")
 STATIC_DIR = BASE_DIR / "static"
 ALBUM_STATES = {"published": "Publicado", "pending": "Por revisar", "open": "Abierto", "archived": "Archivado"}
+ACCENT_HUES = {"#d9362b": 4, "#e8590c": 22, "#b07d00": 42, "#18a558": 147, "#1f5cff": 225, "#d6187a": 330}
 ASSET_VERSION = hashlib.sha1(b"".join(path.read_bytes() for path in sorted(STATIC_DIR.iterdir()))).hexdigest()[:10]
 
 Base.metadata.create_all(engine)
@@ -46,8 +47,10 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE albums ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false"))
     if "client_ip" not in {column["name"] for column in inspect(connection).get_columns("submissions")}:
         connection.execute(text("ALTER TABLE submissions ADD COLUMN client_ip VARCHAR(64)"))
-    if "color" not in {column["name"] for column in inspect(connection).get_columns("photos")}:
-        connection.execute(text("ALTER TABLE photos ADD COLUMN color VARCHAR(7)"))
+    if "accent" not in {column["name"] for column in inspect(connection).get_columns("photos")}:
+        connection.execute(text("ALTER TABLE photos ADD COLUMN accent VARCHAR(7)"))
+    if "color" in {column["name"] for column in inspect(connection).get_columns("photos")}:
+        connection.execute(text("ALTER TABLE photos DROP COLUMN color"))
 
 app = FastAPI(title="Traveler Gallery")
 app.add_middleware(
@@ -177,7 +180,7 @@ def add_photo(album: Album, upload: UploadFile, position: int, db: Session):
         height=height,
         size_bytes=len(data),
         position=position,
-        color=photo_color(variants["thumb"]),
+        accent=photo_accent(variants["thumb"]),
     )
     storage.put(photo.original_key, data, photo.content_type)
     storage.put(photo.web_key, variants["web"], "image/jpeg")
@@ -247,13 +250,13 @@ def render_variants(data: bytes):
     return image.width, image.height, variants
 
 
-def photo_color(data: bytes):
+def photo_accent(data: bytes):
     image = Image.open(io.BytesIO(data)).convert("RGB")
     image.thumbnail((64, 64))
-    colors = image.quantize(6).convert("RGB").getcolors()
-    rgb = max(colors, key=lambda item: item[0] * (0.2 + colorsys.rgb_to_hls(*(value / 255 for value in item[1]))[2]))[1]
-    hue, lightness, saturation = colorsys.rgb_to_hls(*(value / 255 for value in rgb))
-    return "#%02x%02x%02x" % tuple(round(value * 255) for value in colorsys.hls_to_rgb(hue, min(max(lightness, 0.3), 0.4), max(saturation, 0.55)))
+    pixels = [(hue / 255 * 2 * math.pi, saturation * value / 65025) for hue, saturation, value in image.convert("HSV").get_flattened_data()]
+    if sum(weight for _, weight in pixels) < len(pixels) * 0.06:
+        return "#d9362b"
+    return min(ACCENT_HUES, key=lambda accent: sum(weight * (1 + math.cos(hue - math.radians(ACCENT_HUES[accent]))) for hue, weight in pixels))
 
 
 @app.get("/health")
@@ -616,6 +619,6 @@ def finish_invite_album(token: str, album_id: int, db: Session = Depends(get_db)
 
 
 with SessionLocal() as db:
-    for photo in db.scalars(select(Photo).where(Photo.color.is_(None))):
-        photo.color = photo_color(storage.get(photo.thumb_key))
+    for photo in db.scalars(select(Photo).where(Photo.accent.is_(None))):
+        photo.accent = photo_accent(storage.get(photo.thumb_key))
     db.commit()

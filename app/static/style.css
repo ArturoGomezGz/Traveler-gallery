@@ -699,7 +699,8 @@ input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); ou
 
 .draft-grid li { position: relative; display: grid; place-items: center; aspect-ratio: 1; background: var(--surface); }
 .draft-grid img { max-width: 100%; max-height: 100%; width: auto; height: auto; display: block; }
-.draft-grid form { position: absolute; top: 6px; right: 6px; }
+.draft-grid .photo-tools { position: absolute; top: 6px; right: 6px; left: 6px; display: flex; justify-content: flex-end; gap: 4px; flex-wrap: wrap; }
+.draft-grid .photo-tools form:first-child { margin-right: auto; }
 .draft-grid .icon-button { width: 32px; height: 32px; }
 .draft-grid .icon-button svg { width: 16px; height: 16px; }
 .draft-grid .icon-button:hover { background: var(--accent); }

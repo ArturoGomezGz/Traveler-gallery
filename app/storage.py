@@ -41,3 +41,7 @@ def delete(keys: list[str]):
     for start in range(0, len(keys), 1000):
         batch = keys[start:start + 1000]
         client.delete_objects(Bucket=BUCKET, Delete={"Objects": [{"Key": key} for key in batch], "Quiet": True})
+
+
+def get(key: str):
+    return client.get_object(Bucket=BUCKET, Key=key)["Body"].read()

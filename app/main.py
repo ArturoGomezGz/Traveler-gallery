@@ -24,6 +24,7 @@ BASE_DIR = Path(__file__).parent
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 PUBLIC_GALLERY = os.getenv("PUBLIC_GALLERY", "").lower() == "true"
 VARIANT_SIZES = {"web": 2048, "thumb": 720}
+CLOCKWISE_ORIENTATION = {1: 6, 6: 3, 3: 8, 8: 1, 2: 7, 7: 4, 4: 5, 5: 2}
 INVITE_DAYS = int(os.getenv("INVITE_DAYS", "7"))
 INVITE_DURATIONS = {1: "1 día", 3: "3 días", 7: "1 semana", 14: "2 semanas", 30: "1 mes", INVITE_DAYS: f"{INVITE_DAYS} días", 0: "Sin vencimiento"}
 CONTACT_EMAIL = os.getenv("CONTACT_EMAIL", "")
@@ -143,6 +144,54 @@ def add_photo(album: Album, upload: UploadFile, position: int, db: Session):
     db.commit()
 
 
+def make_cover(photo: Photo, db: Session):
+    album = photo.album
+    album.cover_photo_id = photo.id
+    for position, item in enumerate([photo] + [other for other in album.photos if other.id != photo.id]):
+        item.position = position
+    db.commit()
+
+
+def rotate_original(data: bytes, turns: int):
+    image = Image.open(io.BytesIO(data))
+    if image.format != "JPEG":
+        buffer = io.BytesIO()
+        ImageOps.exif_transpose(image).rotate(-90 * turns, expand=True).save(buffer, image.format, lossless=True, icc_profile=image.info.get("icc_profile"))
+        return buffer.getvalue()
+    exif = image.getexif()
+    orientation = exif.get(0x0112, 1)
+    for _ in range(turns):
+        orientation = CLOCKWISE_ORIENTATION.get(orientation, 6)
+    exif[0x0112] = orientation
+    segment = b"Exif\x00\x00" + exif.tobytes()
+    segment = b"\xff\xe1" + (len(segment) + 2).to_bytes(2, "big") + segment
+    position = insert_at = 2
+    while data[position] == 0xFF and data[position + 1] not in (0xD9, 0xDA):
+        end = position + 2 + int.from_bytes(data[position + 2:position + 4], "big")
+        if data[position + 1] == 0xE1 and data[position + 4:position + 10] == b"Exif\x00\x00":
+            return data[:position] + segment + data[end:]
+        if data[position + 1] == 0xE0 and position == 2:
+            insert_at = end
+        position = end
+    return data[:insert_at] + segment + data[insert_at:]
+
+
+def rotate_photo(photo: Photo, turns: int, db: Session):
+    data = rotate_original(storage.get(photo.original_key), turns % 4)
+    width, height, variants = render_variants(data)
+    old_keys = [photo.original_key, photo.web_key, photo.thumb_key]
+    stem = uuid4().hex
+    photo.original_key = f"originals/{photo.album_id}/{stem}{Path(photo.original_key).suffix}"
+    photo.web_key = f"web/{photo.album_id}/{stem}.jpg"
+    photo.thumb_key = f"thumbs/{photo.album_id}/{stem}.jpg"
+    storage.put(photo.original_key, data, photo.content_type)
+    storage.put(photo.web_key, variants["web"], "image/jpeg")
+    storage.put(photo.thumb_key, variants["thumb"], "image/jpeg")
+    photo.width, photo.height, photo.size_bytes = width, height, len(data)
+    db.commit()
+    storage.delete(old_keys)
+
+
 def render_variants(data: bytes):
     image = ImageOps.exif_transpose(Image.open(io.BytesIO(data)))
     rgb = image.convert("RGB")
@@ -253,8 +302,16 @@ def set_cover(photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:
         raise HTTPException(status_code=404)
-    photo.album.cover_photo_id = photo.id
-    db.commit()
+    make_cover(photo, db)
+    return RedirectResponse(f"/albums/{photo.album_id}", status_code=303)
+
+
+@app.post("/photos/{photo_id}/rotate", dependencies=[Depends(require_admin)])
+def rotate_admin_photo(photo_id: int, turns: int = Form(...), db: Session = Depends(get_db)):
+    photo = db.get(Photo, photo_id)
+    if not photo:
+        raise HTTPException(status_code=404)
+    rotate_photo(photo, turns, db)
     return RedirectResponse(f"/albums/{photo.album_id}", status_code=303)
 
 
@@ -423,6 +480,26 @@ def delete_invite_photo(token: str, photo_id: int, db: Session = Depends(get_db)
     album = get_open_album(token, photo.album_id, db)
     remove_photo(photo, db)
     return RedirectResponse(f"/i/{token}/albums/{album.id}", status_code=303)
+
+
+@app.post("/i/{token}/photos/{photo_id}/cover")
+def set_invite_cover(token: str, photo_id: int, db: Session = Depends(get_db)):
+    photo = db.get(Photo, photo_id)
+    if not photo:
+        raise HTTPException(status_code=404)
+    album = get_open_album(token, photo.album_id, db)
+    make_cover(photo, db)
+    return RedirectResponse(f"/i/{token}/albums/{album.id}", status_code=303)
+
+
+@app.post("/i/{token}/photos/{photo_id}/rotate")
+def rotate_invite_photo(token: str, photo_id: int, turns: int = Form(...), db: Session = Depends(get_db)):
+    photo = db.get(Photo, photo_id)
+    if not photo:
+        raise HTTPException(status_code=404)
+    album = get_open_album(token, photo.album_id, db)
+    rotate_photo(photo, turns, db)
+    return RedirectResponse(f"/i/{token}/albums/{album.id}#photo-{photo.id}", status_code=303)
 
 
 @app.post("/i/{token}/albums/{album_id}/finish")

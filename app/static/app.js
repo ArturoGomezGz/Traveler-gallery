@@ -130,3 +130,98 @@ if (loader) {
       .then(reveal);
   }
 }
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const scatter = document.querySelector(".scatter");
+
+if (scatter && document.documentElement.classList.contains("intro")) {
+  const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.getBoundingClientRect().top < innerHeight);
+  sessionStorage.setItem("intro", "1");
+  tiles.forEach((image, index) => {
+    const box = image.getBoundingClientRect();
+    image.style.setProperty("--dx", `${innerWidth / 2 - box.left - box.width / 2}px`);
+    image.style.setProperty("--dy", `${innerHeight / 2 - box.top - box.height / 2}px`);
+    image.style.setProperty("--delay", `${index * 50}ms`);
+  });
+  tiles
+    .reduce(
+      (chain, image) =>
+        chain
+          .then(() => Promise.race([whenReady(image), wait(1500)]))
+          .then(() => image.classList.add("is-shown"))
+          .then(() => wait(170)),
+      Promise.resolve()
+    )
+    .then(() => wait(450))
+    .then(() => {
+      scatter.classList.add("is-spreading");
+      document.documentElement.classList.remove("intro");
+      return wait(1200 + tiles.length * 50);
+    })
+    .then(() => scatter.classList.remove("is-spreading"));
+} else {
+  document.documentElement.classList.remove("intro");
+}
+
+document.querySelectorAll("[data-view]").forEach((button, _, options) => {
+  button.setAttribute("aria-pressed", String(document.documentElement.classList.contains("view-film") === (button.dataset.view === "film")));
+  button.addEventListener("click", () => {
+    document.documentElement.classList.toggle("view-film", button.dataset.view === "film");
+    localStorage.setItem("albumView", button.dataset.view);
+    options.forEach((option) => option.setAttribute("aria-pressed", String(option === button)));
+    window.scrollTo(0, 0);
+  });
+});
+
+const film = document.querySelector("[data-film]");
+
+if (film) {
+  const frames = [...film.querySelectorAll(".film-frame")];
+  const photo = film.querySelector("[data-film-photo]");
+  const count = film.querySelector("[data-film-count]");
+  const download = film.querySelector("[data-film-download]");
+  const play = film.querySelector("[data-film-play]");
+  let active = 0;
+  let timer = null;
+
+  const select = (index) => {
+    active = (index + frames.length) % frames.length;
+    const frame = frames[active];
+    const next = new Image();
+    frames.forEach((item) => item.classList.toggle("is-active", item === frame));
+    frame.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
+    count.textContent = String(active + 1).padStart(2, "0");
+    download.href = frame.dataset.download;
+    next.sizes = photo.sizes;
+    next.srcset = frame.dataset.srcset;
+    next.src = frame.dataset.src;
+    photo.classList.add("is-swapping");
+    whenReady(next).then(() => {
+      if (frames[active] !== frame) return;
+      photo.srcset = next.srcset;
+      photo.src = next.src;
+      photo.alt = frame.dataset.alt;
+      photo.classList.remove("is-swapping");
+    });
+  };
+
+  const toggle = () => {
+    clearInterval(timer);
+    timer = play.getAttribute("aria-pressed") === "true" ? null : setInterval(() => select(active + 1), 3500);
+    play.setAttribute("aria-pressed", String(Boolean(timer)));
+  };
+
+  frames.forEach((frame, index) => frame.addEventListener("click", () => select(index)));
+  photo.addEventListener("click", () => select(active + 1));
+  play.addEventListener("click", toggle);
+  film.querySelector("[data-film-restart]").addEventListener("click", () => select(0));
+  film.querySelector("[data-film-prev]").addEventListener("click", () => select(active - 1));
+  film.querySelector("[data-film-next]").addEventListener("click", () => select(active + 1));
+  document.addEventListener("keydown", (event) => {
+    if (!document.documentElement.classList.contains("view-film") || lightbox.open || event.target.closest("input, textarea")) return;
+    if (["ArrowLeft", "ArrowUp"].includes(event.key)) select(active - 1);
+    if (["ArrowRight", "ArrowDown"].includes(event.key)) select(active + 1);
+    if (event.key === " " && !event.target.closest("button, a")) toggle();
+    if (event.key.startsWith("Arrow") || (event.key === " " && !event.target.closest("button, a"))) event.preventDefault();
+  });
+}

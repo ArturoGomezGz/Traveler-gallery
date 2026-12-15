@@ -244,8 +244,6 @@ def logout(request: Request):
 
 @app.get("/", dependencies=[Depends(require_viewer)])
 def index(request: Request, db: Session = Depends(get_db)):
-    if request.session.get("admin"):
-        return RedirectResponse("/admin", status_code=303)
     albums = db.scalars(
         select(Album)
         .outerjoin(Submission)
@@ -267,8 +265,6 @@ def create_album(title: str = Form(...), description: str = Form(""), db: Sessio
 
 @app.get("/albums/{album_id}", dependencies=[Depends(require_viewer)])
 def album_detail(request: Request, album_id: int, db: Session = Depends(get_db)):
-    if request.session.get("admin"):
-        return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
     album = get_album(album_id, db)
     if album.unpublished:
         raise HTTPException(status_code=404)

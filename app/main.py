@@ -24,6 +24,7 @@ from app.db import Album, Base, Invite, Photo, SessionLocal, Submission, engine
 BASE_DIR = Path(__file__).parent
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
 PUBLIC_GALLERY = os.getenv("PUBLIC_GALLERY", "").lower() == "true"
+AUTO_ACCENT = os.getenv("AUTO_ACCENT", "").lower() == "true"
 VARIANT_SIZES = {"web": 2048, "thumb": 720}
 CLOCKWISE_ORIENTATION = {1: 6, 6: 3, 3: 8, 8: 1, 2: 7, 7: 4, 4: 5, 5: 2}
 INVITE_DAYS = int(os.getenv("INVITE_DAYS", "7"))
@@ -65,6 +66,7 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.globals["photo_url"] = storage.url
 templates.env.globals["asset_version"] = ASSET_VERSION
+templates.env.globals["auto_accent"] = AUTO_ACCENT
 
 
 @app.middleware("http")

@@ -38,6 +38,23 @@
 | `CONTACT_EMAIL` | Correo que aparece cuando alguien abre un link expirado |
 | `MAX_PHOTO_MB` | Tamaño máximo por foto en los envíos con invitación (60 por defecto) |
 | `MAX_SUBMISSION_PHOTOS` | Máximo de fotos por envío (500 por defecto) |
+| `AUTO_ACCENT` | `true` para que el título del cierre del álbum tome el color automático de su última foto; apagado, siempre es rojo (ver abajo) |
+
+## Color automático del cierre (en pausa)
+
+Al terminar un álbum aparece su nombre en grande. Hoy es siempre rojo (`--accent: #d9362b` en `style.css`). Se exploró que el color saliera de la última foto, y quedó guardado pero apagado para retomarlo.
+
+Qué se probó (15 de diciembre de 2026):
+
+1. **Color dominante de la foto**, ajustado de luz y saturación. Se mezclaba con la foto en lugar de resaltar: Tren, Italia y Arenas movedizas salían en azul (asientos y cielo).
+2. **El acento que menos aparece en la foto**, de una paleta fija de seis: rojo `#d9362b`, naranja `#e8590c`, amarillo dorado `#b07d00`, verde `#18a558`, azul `#1f5cff` y magenta `#d6187a`. Se mide cuánto de cada tono hay en la miniatura (pesado por saturación y brillo) y gana el que más lejos queda de todos; si la foto es casi gris, rojo. Resultado: verde en Tren, magenta en Italia y en Arenas movedizas. Resalta, pero todavía no convenció tanto como el rojo fijo.
+
+Dónde está:
+
+- `photo_accent` y `ACCENT_HUES` en `app/main.py`. Se calcula al subir cada foto y se guarda en `photos.accent_color`; al arrancar se llenan las fotos que no lo tengan.
+- `app/templates/_stack.html` pasa `--accent` al cierre solo si `AUTO_ACCENT=true`.
+
+Para retomarlo: pon `AUTO_ACCENT=true`, reinicia y revisa el cierre de varios álbumes. Ideas pendientes: usar todas las fotos del álbum en vez de solo la última, o limitar la paleta a rojo y amarillo.
 
 ## Desplegar en Railway
 

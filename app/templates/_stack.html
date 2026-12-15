@@ -56,6 +56,7 @@
   {% for photo in album.photos %}
   {% set variant = photo.id * 7 % 5 %}
   <figure class="stack-item" style="--h: {{ sizes[variant] }}vh">
+    <div class="stack-photo">
     <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ '/download' }}">
       <img src="{{ photo_url(photo.web_key) }}" srcset="{{ photo_url(photo.thumb_key) }} 720w, {{ photo_url(photo.web_key) }} 2048w" sizes="min(92vw, {{ (sizes[variant] * photo.width / photo.height) | round(1) }}vh)" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" decoding="async"{% if loop.index <= 2 %} fetchpriority="high"{% endif %}>
     </a>
@@ -73,14 +74,16 @@
       </form>
     </figcaption>
     {% endif %}
+    </div>
   </figure>
   {% else %}
   <p class="empty">Este álbum todavía no tiene fotos.</p>
   {% endfor %}
 </main>
 <footer class="album-end">
-  {% if album.description %}<p>{{ album.description }}</p>{% endif %}
-  <p class="index-meta">{{ album.photos | length }} fotos</p>
+  <h2 class="album-end-title">{{ album.title }}</h2>
+  <p class="album-end-count">{{ "%02d" | format(album.photos | length) }}<span>fotos</span></p>
+  {% if album.description %}<p class="album-end-description">{{ album.description }}</p>{% endif %}
 </footer>
 
 <dialog class="lightbox" id="lightbox">

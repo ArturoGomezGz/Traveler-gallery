@@ -118,21 +118,6 @@ a { color: inherit; text-decoration: none; }
 
 .scatter-item:hover img { transform: scale(1.04); }
 
-.scatter-label {
-  position: absolute;
-  bottom: -1.9em;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 0.75rem;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-.scatter-item:hover .scatter-label { opacity: 1; }
-
 .index-meta { color: var(--text-muted); font-size: 0.85rem; }
 
 .photo-stack {

@@ -148,8 +148,21 @@ const stack = document.querySelector(".photo-stack");
 const end = document.querySelector(".album-end");
 
 if (stack && end) {
+  const title = end.querySelector(".album-end-title");
   const reveal = () => end.style.setProperty("--reveal", Math.min(Math.max(1 - (stack.getBoundingClientRect().bottom - innerHeight) / (innerHeight * 0.6), 0), 1));
+  const fit = () => {
+    let low = 16;
+    let high = title.clientHeight * 1.2;
+    while (high - low > 1) {
+      const size = (low + high) / 2;
+      title.style.fontSize = `${size}px`;
+      title.scrollWidth > title.clientWidth || title.scrollHeight > title.clientHeight ? (high = size) : (low = size);
+    }
+    title.style.fontSize = `${low}px`;
+  };
   reveal();
+  new ResizeObserver(fit).observe(end);
+  document.fonts.ready.then(fit);
   addEventListener("scroll", () => requestAnimationFrame(reveal), { passive: true });
   addEventListener("resize", () => requestAnimationFrame(reveal));
 }

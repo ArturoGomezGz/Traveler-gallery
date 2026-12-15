@@ -1,42 +1,46 @@
 {% extends "base.html" %}
 {% block title %}{{ album.title }} · Traveler Gallery{% endblock %}
-{% block nav %}{% include "_nav_admin.html" %}{% endblock %}
+{% block body_class %}page-album{% endblock %}
+{% block nav %}<a href="/">Álbumes</a>{% endblock %}
 {% block content %}
-<section class="hero">
-  <a class="back" href="/">← Álbumes</a>
-  <form method="post" action="/albums/{{ album.id }}" class="stack album-edit">
-    <input class="title-input" name="title" value="{{ album.title }}" required>
-    <textarea name="description" rows="2" placeholder="Descripción">{{ album.description }}</textarea>
-    <button class="button ghost" type="submit">Guardar</button>
-  </form>
-</section>
+{% if request.session.admin %}
+<details class="admin-panel">
+  <summary aria-label="Editar álbum">
+    <svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg>
+  </summary>
+  <div class="admin-body">
+    <form class="dropzone" method="post" action="/albums/{{ album.id }}/photos" enctype="multipart/form-data" data-upload>
+      <input type="file" name="files" accept="image/*" multiple required id="file-input">
+      <label for="file-input">Arrastra fotos o <strong>elige archivos</strong></label>
+      <p class="upload-status" data-upload-status></p>
+      <noscript><button class="button solid" type="submit">Subir</button></noscript>
+    </form>
 
-<section class="toolbar">
-  <div class="share">
-    {% if album.share_token %}
-      {% set share_link = url_for("shared_album", token=album.share_token) %}
-      <input class="share-link" value="{{ share_link }}" readonly>
-      <button class="button" type="button" data-copy="{{ share_link }}">Copiar enlace</button>
-      <form method="post" action="/albums/{{ album.id }}/share"><button class="button ghost" type="submit">Nuevo enlace</button></form>
-      <form method="post" action="/albums/{{ album.id }}/unshare"><button class="button ghost" type="submit">Dejar de compartir</button></form>
-    {% else %}
-      <form method="post" action="/albums/{{ album.id }}/share"><button class="button" type="submit">Compartir álbum</button></form>
-    {% endif %}
+    <form method="post" action="/albums/{{ album.id }}" class="stack-form">
+      <input name="title" value="{{ album.title }}" required>
+      <textarea name="description" rows="2" placeholder="Descripción">{{ album.description }}</textarea>
+      <button class="button" type="submit">Guardar</button>
+    </form>
+
+    <div class="share">
+      {% if album.share_token %}
+        {% set share_link = url_for("shared_album", token=album.share_token) %}
+        <input class="share-link" value="{{ share_link }}" readonly>
+        <button class="button" type="button" data-copy="{{ share_link }}">Copiar enlace</button>
+        <form method="post" action="/albums/{{ album.id }}/share"><button class="button" type="submit">Nuevo enlace</button></form>
+        <form method="post" action="/albums/{{ album.id }}/unshare"><button class="button" type="submit">Dejar de compartir</button></form>
+      {% else %}
+        <form method="post" action="/albums/{{ album.id }}/share"><button class="button" type="submit">Compartir álbum</button></form>
+      {% endif %}
+    </div>
+
+    <form method="post" action="/albums/{{ album.id }}/delete" data-confirm="¿Borrar el álbum y todas sus fotos?">
+      <button class="button danger" type="submit">Borrar álbum</button>
+    </form>
   </div>
-  <form method="post" action="/albums/{{ album.id }}/delete" data-confirm="¿Borrar el álbum y todas sus fotos?">
-    <button class="button danger" type="submit">Borrar álbum</button>
-  </form>
-</section>
-
-<form class="dropzone" method="post" action="/albums/{{ album.id }}/photos" enctype="multipart/form-data" data-upload>
-  <input type="file" name="files" accept="image/*" multiple required id="file-input">
-  <label for="file-input">Arrastra fotos aquí o <strong>elige archivos</strong></label>
-  <p class="upload-status" data-upload-status></p>
-  <noscript><button class="button primary" type="submit">Subir</button></noscript>
-</form>
-
+</details>
+{% endif %}
 {% set download_base = "/photos/" %}
-{% set download_suffix = "/download" %}
-{% set admin = True %}
-{% include "_grid.html" %}
+{% set manage = request.session.admin %}
+{% include "_stack.html" %}
 {% endblock %}

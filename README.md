@@ -10,16 +10,18 @@
 
 ## Cómo funciona
 
+- `/`: exploración de álbumes. Las fotos de todos los álbumes se mezclan en una rejilla escalonada de 5 columnas (3 en el teléfono): cada foto cabe en una caja de alto fijo sin recortarse, y las columnas impares bajan media o una caja y media, así que se ve suelta aunque tiene un orden. El nombre del sitio queda fijo al centro y las fotos pasan encima. Abajo hay un índice con los nombres de los álbumes.
+- `/albums/{id}`: dentro del álbum cada foto se ve a su tamaño natural, con alturas y desplazamientos que varían por foto, y se queda fija al hacer scroll mientras la siguiente sube y la tapa. El título del álbum queda detrás, grande. Al tocar una foto se abre el visor con anterior, siguiente y descarga del original.
+- `+` arriba al centro (solo con sesión): crear álbum, subir fotos, editar, compartir y borrar.
+- `/s/{token}`: vista pública de un álbum compartido. "Nuevo enlace" invalida el anterior.
 - `/login`: entra el dueño con `ADMIN_PASSWORD`.
-- `/`: lista de álbumes y botón para crear uno.
-- `/albums/{id}`: subir fotos (arrastrar o elegir, con progreso), elegir portada, borrar fotos, compartir o dejar de compartir.
-- `/s/{token}`: vista pública del álbum compartido, con visor y botón de descarga del original. "Nuevo enlace" invalida el anterior.
 
 ## Variables de entorno
 
 | Variable | Uso |
 | --- | --- |
 | `ADMIN_PASSWORD` | Contraseña para entrar como dueño |
+| `PUBLIC_GALLERY` | `true` para que cualquiera con la dirección vea la exploración y los álbumes (sin poder editar) |
 | `SECRET_KEY` | Firma de la cookie de sesión (cadena larga y aleatoria) |
 | `DATABASE_URL` | Conexión a Postgres |
 | `S3_ENDPOINT` | Endpoint del bucket |

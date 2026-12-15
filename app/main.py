@@ -1,6 +1,7 @@
 import io
 import os
 import secrets
+from itertools import zip_longest
 from pathlib import Path
 from uuid import uuid4
 
@@ -18,6 +19,7 @@ from app.db import Album, Base, Photo, SessionLocal, engine
 
 BASE_DIR = Path(__file__).parent
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "")
+PUBLIC_GALLERY = os.getenv("PUBLIC_GALLERY", "").lower() == "true"
 VARIANT_SIZES = {"web": 2048, "thumb": 720}
 
 Base.metadata.create_all(engine)
@@ -42,6 +44,11 @@ def get_db():
 
 def require_admin(request: Request):
     if not request.session.get("admin"):
+        raise HTTPException(status_code=303, headers={"Location": "/login"})
+
+
+def require_viewer(request: Request):
+    if not PUBLIC_GALLERY and not request.session.get("admin"):
         raise HTTPException(status_code=303, headers={"Location": "/login"})
 
 
@@ -89,10 +96,11 @@ def logout(request: Request):
     return RedirectResponse("/login", status_code=303)
 
 
-@app.get("/", dependencies=[Depends(require_admin)])
+@app.get("/", dependencies=[Depends(require_viewer)])
 def index(request: Request, db: Session = Depends(get_db)):
     albums = db.scalars(select(Album).options(selectinload(Album.photos)).order_by(Album.created_at.desc())).all()
-    return templates.TemplateResponse(request, "index.html", {"albums": albums})
+    tiles = [photo for group in zip_longest(*[album.photos[:12] for album in albums]) for photo in group if photo]
+    return templates.TemplateResponse(request, "index.html", {"albums": albums, "tiles": tiles})
 
 
 @app.post("/albums", dependencies=[Depends(require_admin)])
@@ -103,7 +111,7 @@ def create_album(title: str = Form(...), description: str = Form(""), db: Sessio
     return RedirectResponse(f"/albums/{album.id}", status_code=303)
 
 
-@app.get("/albums/{album_id}", dependencies=[Depends(require_admin)])
+@app.get("/albums/{album_id}", dependencies=[Depends(require_viewer)])
 def album_detail(request: Request, album_id: int, db: Session = Depends(get_db)):
     return templates.TemplateResponse(request, "album.html", {"album": get_album(album_id, db)})
 
@@ -197,7 +205,7 @@ def delete_photo(photo_id: int, db: Session = Depends(get_db)):
     return RedirectResponse(f"/albums/{album_id}", status_code=303)
 
 
-@app.get("/photos/{photo_id}/download", dependencies=[Depends(require_admin)])
+@app.get("/photos/{photo_id}/download", dependencies=[Depends(require_viewer)])
 def download_photo(photo_id: int, db: Session = Depends(get_db)):
     photo = db.get(Photo, photo_id)
     if not photo:

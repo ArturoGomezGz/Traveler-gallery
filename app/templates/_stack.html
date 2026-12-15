@@ -1,11 +1,15 @@
-<section class="photo-grid">
+{% set sizes = [86, 62, 76, 54, 70] %}
+{% set shifts = [-12, 9, 0, 15, -7] %}
+<h1 class="backdrop-title album-backdrop">{{ album.title }}</h1>
+<main class="photo-stack">
   {% for photo in album.photos %}
-  <figure class="tile">
-    <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ download_suffix }}">
-      <img src="{{ photo_url(photo.thumb_key) }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" loading="lazy">
+  {% set variant = photo.id * 7 % 5 %}
+  <figure class="stack-item" style="--h: {{ sizes[variant] }}vh; --x: {{ shifts[variant] }}vw">
+    <a href="{{ photo_url(photo.web_key) }}" data-lightbox data-download="{{ download_base ~ photo.id ~ '/download' }}">
+      <img src="{{ photo_url(photo.web_key) }}" width="{{ photo.width }}" height="{{ photo.height }}" alt="{{ photo.filename }}" loading="lazy">
     </a>
-    {% if admin %}
-    <figcaption class="tile-actions">
+    {% if manage %}
+    <figcaption class="photo-actions">
       <form method="post" action="/photos/{{ photo.id }}/cover">
         <button class="icon-button" type="submit" title="Usar como portada"{% if album.cover_photo_id == photo.id %} aria-pressed="true"{% endif %}>
           <svg viewBox="0 0 24 24"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
@@ -22,7 +26,11 @@
   {% else %}
   <p class="empty">Este álbum todavía no tiene fotos.</p>
   {% endfor %}
-</section>
+</main>
+<footer class="album-end">
+  {% if album.description %}<p>{{ album.description }}</p>{% endif %}
+  <p class="index-meta">{{ album.photos | length }} fotos</p>
+</footer>
 
 <dialog class="lightbox" id="lightbox">
   <img alt="">

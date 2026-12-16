@@ -56,10 +56,12 @@
   {% endif %}
 
   <details class="draft-edit">
-    <summary>Cambiar nombre o descripción</summary>
+    <summary>Cambiar nombre, descripción o película</summary>
     <form class="stack-form" method="post" action="/albums/{{ album.id }}">
       <input name="title" value="{{ album.title }}" maxlength="200" required>
       <textarea name="description" rows="2" placeholder="Descripción (opcional)">{{ album.description }}</textarea>
+      <input name="film" value="{{ album.film }}" maxlength="120" placeholder="Película (opcional), por ejemplo Fujifilm 200">
+      <input name="film_url" type="url" value="{{ album.film_url }}" maxlength="500" placeholder="Enlace de compra de la película (opcional)">
       <button class="button" type="submit">Guardar</button>
     </form>
   </details>

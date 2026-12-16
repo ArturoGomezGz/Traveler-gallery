@@ -20,6 +20,8 @@ class Album(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(200))
     description: Mapped[str] = mapped_column(Text, default="")
+    film: Mapped[str] = mapped_column(String(120), default="", server_default="")
+    film_url: Mapped[str] = mapped_column(String(500), default="", server_default="")
     share_token: Mapped[str | None] = mapped_column(String(64), unique=True, index=True)
     cover_photo_id: Mapped[int | None]
     archived: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())

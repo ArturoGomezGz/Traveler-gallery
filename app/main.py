@@ -46,6 +46,9 @@ with engine.begin() as connection:
         connection.execute(text("ALTER TABLE invites ALTER COLUMN expires_at DROP NOT NULL"))
     if "archived" not in {column["name"] for column in inspect(connection).get_columns("albums")}:
         connection.execute(text("ALTER TABLE albums ADD COLUMN archived BOOLEAN NOT NULL DEFAULT false"))
+    for column, size in {"film": 120, "film_url": 500}.items():
+        if column not in {existing["name"] for existing in inspect(connection).get_columns("albums")}:
+            connection.execute(text(f"ALTER TABLE albums ADD COLUMN {column} VARCHAR({size}) NOT NULL DEFAULT ''"))
     if "client_ip" not in {column["name"] for column in inspect(connection).get_columns("submissions")}:
         connection.execute(text("ALTER TABLE submissions ADD COLUMN client_ip VARCHAR(64)"))
     if "accent_color" not in {column["name"] for column in inspect(connection).get_columns("photos")}:
@@ -348,10 +351,12 @@ def publish_album(album_id: int, next: str = Form("/admin"), db: Session = Depen
 
 
 @app.post("/albums/{album_id}", dependencies=[Depends(require_admin)])
-def update_album(album_id: int, title: str = Form(...), description: str = Form(""), db: Session = Depends(get_db)):
+def update_album(album_id: int, title: str = Form(...), description: str = Form(""), film: str = Form(""), film_url: str = Form(""), db: Session = Depends(get_db)):
     album = get_album(album_id, db)
     album.title = title.strip()
     album.description = description.strip()
+    album.film = film.strip()[:120]
+    album.film_url = film_url.strip()[:500] if film_url.strip().startswith(("https://", "http://")) else ""
     db.commit()
     return RedirectResponse(f"/admin/albums/{album_id}", status_code=303)
 

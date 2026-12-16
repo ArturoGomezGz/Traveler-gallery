@@ -216,28 +216,29 @@ if (scatter) {
 document.querySelectorAll(".scatter-item img").forEach((image) => whenReady(image).then(() => image.classList.add("is-loaded")));
 
 if (scatter && document.documentElement.classList.contains("intro")) {
-  const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.getBoundingClientRect().top < innerHeight).slice(0, 8);
+  const tiles = [...scatter.querySelectorAll(".scatter-item img")].filter((image) => image.parentElement.getBoundingClientRect().top < innerHeight);
+  const ready = tiles.map((image) => Promise.race([whenReady(image), wait(800)]));
   tiles.forEach((image, index) => {
     const box = image.getBoundingClientRect();
     const depth = parseFloat(getComputedStyle(image.parentElement).scale) || 1;
     image.style.setProperty("--dx", `${(innerWidth / 2 - box.left - box.width / 2) / depth}px`);
     image.style.setProperty("--dy", `${(innerHeight / 2 - box.top - box.height / 2) / depth}px`);
-    image.style.setProperty("--delay", `${index * 50}ms`);
+    image.style.setProperty("--delay", `${(index * 400) / Math.max(tiles.length, 8)}ms`);
   });
   tiles
     .reduce(
-      (chain, image) =>
+      (chain, image, index) =>
         chain
-          .then(() => Promise.race([whenReady(image), wait(800)]))
+          .then(() => ready[index])
           .then(() => image.classList.add("is-shown"))
-          .then(() => wait(170)),
+          .then(() => wait(1360 / Math.max(tiles.length, 8))),
       Promise.resolve()
     )
     .then(() => wait(450))
     .then(() => {
       scatter.classList.add("is-spreading");
       document.documentElement.classList.remove("intro");
-      return wait(1200 + tiles.length * 50);
+      return wait(1600);
     })
     .then(() => scatter.classList.remove("is-spreading"));
 } else {
